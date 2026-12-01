@@ -6,6 +6,7 @@ import json
 from typing import Any
 
 from rich.console import Console
+from rich.markdown import Markdown
 from rich.markup import escape
 from rich.panel import Panel
 from rich.prompt import Prompt
@@ -121,7 +122,19 @@ _STATUS_STYLE = {
 }
 
 
+def render_answer(console: Console, task: AgentTask) -> None:
+    """A question gets a conversational answer, not a bug report."""
+    tokens = task.prompt_tokens + task.completion_tokens
+    console.print(Panel(Markdown(task.summary or ""), title="Answer", border_style="#FFF44F", padding=(1, 2)))
+    console.print(
+        f"[dim]{task.iteration} steps | {len(task.actions)} tool calls | {tokens:,} tokens | task {task.id[:8]}[/dim]"
+    )
+
+
 def render_final_report(console: Console, task: AgentTask) -> None:
+    if task.stop_reason is StopReason.ANSWERED and not task.changed_files:
+        render_answer(console, task)
+        return
     style = _STATUS_STYLE.get(task.status, "white")
     reason = task.stop_reason.value if task.stop_reason else "-"
     lines = [f"[bold]Status:[/bold] [{style}]{task.status.value}[/{style}] ({reason})"]

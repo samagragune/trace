@@ -1,6 +1,6 @@
 # Architecture
 
-**Version:** 0.1.0 · **Implemented through:** Build 004 (Phase 4) · **Last updated:** 2026-11-26
+**Version:** 0.1.0 · **Implemented through:** Build 005 · **Last updated:** 2026-12-01
 
 Legend: ✅ implemented · 🟡 partially implemented · 🔜 planned (phase noted) · ⚠️ known gap
 
@@ -145,6 +145,20 @@ protected-file scenario: edit denied, bypass attempt **reverted** by the write g
 "diagnosed". **Found live and fixed:** the approval EOF crash (ADR-035), non-binding denials
 (ADR-033), and Windows `\"` parsing (ADR-031).
 
+### Build 005: interactive interface and website (2026-12-01)
+
+| Module | Added |
+|---|---|
+| `cli.chat` | `ChatSession` (welcome screen, first-run wizard, chat loop, slash commands) and `SessionMemory` (the last 6 turns as compact context, ADR-037); input, runner, approver and console all injectable |
+| `cli.app` | bare `trace` now opens `ChatSession` |
+| `cli.render` | `render_answer` (Markdown "Answer" panel) for `ANSWERED` |
+| `agent.builtins` / `agent.state` | `Outcome.ANSWERED` → `StopReason.ANSWERED` → COMPLETED (ADR-038) |
+| `agent.orchestrator` / `agent.prompts` | `run(..., session_context=)`; cache directories dropped from the protected set (ADR-039) |
+| `website/` | static landing page (ADR-040) |
+
+**Verified:** 329 tests; live chat with Gemini (welcome screen, answer, memory-based follow-up,
+`/status`); the website rendered at 1440px and at a true 390px with no horizontal scroll.
+
 ---
 
 ## 4. Package layout (current)
@@ -187,7 +201,8 @@ src/trace_agent/
                   observation.py       rendering, ProgressMonitor
                   prompts.py           default brain, task message
   observability/  events.py, sinks.py
-  cli/            app.py (commands), session.py (composition root), render.py (terminal UI)
+  cli/            app.py (commands), session.py (composition root), render.py (terminal UI),
+                  chat.py (interactive interface: welcome, setup wizard, chat, slash commands)   [B005]
   benchmark/      🔜 Phase 5 (empty on purpose)
 ```
 
@@ -306,6 +321,7 @@ Hypothesis:   proposed ⇄ supported ⇄ rejected   (each transition stored, e.g
 |---|---|---|
 | VERIFIED_FIX | COMPLETED | `finish_task(fixed)` **and** `is_fix_verified()` |
 | DIAGNOSED | COMPLETED | `finish_task(diagnosed)`, labelled "Diagnosis only" |
+| ANSWERED | COMPLETED | `finish_task(answered)`: the user asked a question (B005) |
 | NO_FIX_NEEDED | COMPLETED | `finish_task(no_fix_needed)` |
 | INSUFFICIENT_INFORMATION | STOPPED | `finish_task(insufficient_information)` |
 | ITERATION_LIMIT | STOPPED | `max_iterations` reached |

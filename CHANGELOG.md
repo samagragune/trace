@@ -5,6 +5,16 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+### Added (Build 005)
+- Interactive interface: `trace` opens a chat with a welcome screen, a first-run setup wizard,
+  session memory for follow-ups, and `/help /mode /model /status /undo /history /verbose /clear /exit`.
+- `answered` outcome: questions get a Markdown answer instead of a bug report.
+- Landing page in `website/` (glassmorphism; #FFF44F + #2E2E2E; raycast.com-inspired).
+
+### Fixed (Build 005)
+- Tracked cache files (e.g. `__pycache__/*.pyc`) were treated as protected user work, so every test
+  run was flagged as a violation.
+
 ### Added (Phase 4, Build 004)
 - Code changes: `edit_file`, `apply_patch`, `create_file`, `delete_file`, with backups,
   encoding/line-ending preservation, verified writes and diff output.

@@ -60,6 +60,7 @@ def run_task(
     approver: Approver,
     provider: ModelProvider | None = None,
     paths: TracePaths | None = None,
+    session_context: str | None = None,
 ) -> AgentTask:
     paths = paths or TracePaths.from_env()
     provider = provider or build_provider(config, profile=options.profile)
@@ -98,6 +99,6 @@ def run_task(
         system_prompt=load_system_prompt(agent_cfg.system_prompt_file),
         redactor=redactor,
     )
-    task = orchestrator.run(description, options.project_root)
+    task = orchestrator.run(description, options.project_root, session_context=session_context)
     history.save_task(task, provider=provider.provider_id, model=provider.model, mode=mode.value)
     return task

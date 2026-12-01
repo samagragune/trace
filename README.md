@@ -20,8 +20,8 @@ trace config set-profile gem --provider gemini --model gemini-3.5-flash-lite
 trace config test                  # one tiny real request: OK / RATE LIMITED / AUTH FAILED / MODEL NOT FOUND
 
 cd my-project
+trace                              # opens the chat (first run walks you through setup)
 trace run "Checkout fails for gold customers with 'ValueError: order total cannot be negative'"
-trace                              # interactive session in the current directory
 ```
 
 What a run looks like:
@@ -35,6 +35,30 @@ Step 7  -> run_tests()                          tests passed: 1 passed
 Step 8  Trace is verifying independently: python -m pytest      tests passed
 Status: completed (verified_fix) ... Undo all changes: trace undo df16d42a
 ```
+
+## The chat
+
+Running `trace` in a project opens an interactive chat: a welcome screen showing the detected
+project, model, mode and key status, then a prompt. Describe a problem and Trace fixes it, or ask a
+question and it answers. Follow-ups remember the conversation. Slash commands:
+
+| Command | Does |
+|---|---|
+| `/mode [plan\|confirm\|auto]` | show or change the mode for this session |
+| `/model [profile]` | list provider profiles or switch for this session |
+| `/status` | project, model, mode, key and memory |
+| `/undo [task]` | restore files changed by a task (default: the last one) |
+| `/history` | recent tasks |
+| `/verbose` | show model text, tool output and diffs |
+| `/clear` | start a fresh conversation |
+| `/exit` | leave (Ctrl-D also works; Ctrl-C cancels a running task) |
+
+## Website
+
+A landing page lives in [`website/`](website/): static HTML/CSS/JS, no build step.
+Preview it locally with `python -m http.server -d website 8000`. To publish it, enable GitHub Pages
+with **GitHub Actions** as the source (branch-based Pages can only serve the repository root or
+`/docs`), then add a Pages deploy workflow for the `website/` folder.
 
 ## Execution modes
 
@@ -70,7 +94,7 @@ When nobody can answer an approval (CI, piped input), the request is denied.
 
 ```bash
 trace run "<problem>" [-C DIR] [--mode plan|confirm|auto] [--test-command CMD] [--profile P] [-v]
-trace                               # interactive session
+trace                               # interactive chat (see above)
 trace undo [TASK_ID] [--force]      # restore files changed by a task
 trace history                       # past tasks; `trace history show <id>` for the full trace
 trace status                        # active profile and whether its key is found
@@ -98,7 +122,7 @@ with `[agent] system_prompt_file`.
 python -m venv .venv
 .venv/Scripts/activate      # Windows; use .venv/bin/activate elsewhere
 pip install -e ".[dev]"
-pytest                      # 317 tests; most use real files and real subprocesses (no network)
+pytest                      # 330 tests; most use real files and real subprocesses (no network)
 ```
 
 ## Documentation

@@ -306,3 +306,20 @@ class AllowAllApproverForCommandsOnly:
 
     def approve(self, request):
         return request.tool_name == "run_command"
+
+
+def test_tracked_cache_files_are_not_protected(proj, tmp_path):
+    """Live false positive: a tracked __pycache__/*.pyc was dirty, so every pytest run 'violated' protection."""
+    pyc = proj / "__pycache__" / "calc.cpython-313.pyc"
+    pyc.parent.mkdir()
+    pyc.write_bytes(b"old bytecode")
+    try:
+        for args in (["init", "-q"], ["add", "."], ["-c", "user.email=t@x", "-c", "user.name=T", "commit", "-q", "-m", "i"]):
+            subprocess.run(["git", "-C", str(proj), *args], check=True, capture_output=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        pytest.skip("git not available")
+    pyc.write_bytes(b"newer bytecode")  # now "modified" in git, like after any test run
+    task, _, sink = run(proj, tmp_path, [tool_call_response("run_tests", {}), finish("diagnosed")])
+    started = sink.of_type(EventType.TASK_STARTED)[0].payload
+    assert started["git_protected_files"] == []
+    assert "invalid" not in task.verifications[0].summary  # a real result, not a guard violation

@@ -25,10 +25,10 @@ def test_status_when_unconfigured():
     assert "Not configured" in result.output
 
 
-def test_bare_trace_without_config_shows_setup_help():
-    result = runner.invoke(app, [])
-    assert result.exit_code == 0
-    assert "Not configured" in result.output
+def test_bare_trace_without_config_starts_setup():
+    result = runner.invoke(app, [])  # no input: the setup is abandoned
+    assert "Welcome to Trace" in result.output and "Google Gemini" in result.output
+    assert result.exit_code == 1
 
 
 def test_bare_trace_with_config_opens_session_and_exits_on_empty_input():

@@ -113,25 +113,14 @@ def root(
         bool, typer.Option("--version", callback=_version_callback, is_eager=True, help="Show version and exit.")
     ] = False,
 ) -> None:
-    """Without a command: start an interactive debugging session in the current directory."""
+    """Without a command: open the interactive chat interface in the current directory."""
     if ctx.invoked_subcommand is not None:
         return
-    store = _store()
-    config = _load(store)
-    if config.active_profile is None:
-        status()
-        return
-    console.print(f"Trace {__version__} | project: {escape(str(Path.cwd()))}", soft_wrap=True)
-    console.print("[dim]Describe what's broken. Empty line or 'exit' to quit.[/dim]")
-    while True:
-        try:
-            description = console.input("\n[bold]trace>[/bold] ").strip()
-        except (EOFError, KeyboardInterrupt):
-            console.print()
-            return
-        if description.lower() in ("", "exit", "quit"):
-            return
-        _execute(description, config, RunOptions(project_root=Path.cwd()))
+    from trace_agent.cli.chat import ChatSession
+
+    code = ChatSession(console, _store(), Path.cwd()).start()
+    if code:
+        raise typer.Exit(code=code)
 
 
 def _execute(description: str, config: TraceConfig, options: RunOptions) -> AgentTask:

@@ -26,6 +26,7 @@ class Outcome(StrEnum):
     DIAGNOSED = "diagnosed"
     NO_FIX_NEEDED = "no_fix_needed"
     INSUFFICIENT_INFORMATION = "insufficient_information"
+    ANSWERED = "answered"
 
 
 OUTCOME_REASON = {
@@ -33,6 +34,7 @@ OUTCOME_REASON = {
     Outcome.DIAGNOSED: StopReason.DIAGNOSED,
     Outcome.NO_FIX_NEEDED: StopReason.NO_FIX_NEEDED,
     Outcome.INSUFFICIENT_INFORMATION: StopReason.INSUFFICIENT_INFORMATION,
+    Outcome.ANSWERED: StopReason.ANSWERED,
 }
 
 
@@ -60,7 +62,8 @@ FINISH_TOOL = ToolDefinition(
     name=FINISH_TOOL_NAME,
     description=(
         "End the task and report the result to the user. Call it alone (not together with other tools). "
-        "outcome must be one of: fixed, diagnosed, no_fix_needed, insufficient_information."
+        "outcome must be one of: fixed, diagnosed, no_fix_needed, insufficient_information, answered "
+        "(answered = the user asked a question rather than reporting a problem; put the answer in summary)."
     ),
     parameters=compact_json_schema(FinishInput.model_json_schema()),
 )

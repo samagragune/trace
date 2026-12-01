@@ -1,6 +1,6 @@
 # Architecture decision records
 
-**Last updated:** 2026-11-26 (through Build 004)
+**Last updated:** 2026-12-01 (through Build 005)
 
 Format per record: **Context → Decision → Alternatives → Consequences.** Statuses: *Accepted*,
 *Superseded (by ADR-n)*, *Partially superseded*, *Proposed*. ADRs are never deleted; when a decision
@@ -51,6 +51,10 @@ Related: [ARCHITECTURE.md](ARCHITECTURE.md) (the system as built) ·
 | 034 | `Tool.assess()`: per-call effective permission, preview, certain-failure short-circuit | 4 | 004 | Accepted |
 | 035 | Robustness: approvals degrade to deny; internal errors never lose the task | 4 | 004 | Accepted |
 | 036 | Context budget: elide oldest tool outputs | 4 | 004 | Accepted (basic) |
+| 037 | Chat interface: session memory as a compact summary, not a shared transcript | 1/2 | 005 | Accepted |
+| 038 | `answered` outcome for questions | 2 | 005 | Accepted |
+| 039 | Cache/dependency directories are never "protected user work" | 4 | 005 | Accepted |
+| 040 | Website: static, dependency-free, in `website/` | — | 005 | Accepted |
 
 ADR numbers reflect the order in which records were *written*. ADRs 019–028 document decisions
 that were made during Builds 001–003 and written up retroactively on 2026-11-25. The index orders
@@ -481,6 +485,52 @@ cheap and testable. **Not yet:** token-accurate budgeting or summarization.
 
 ---
 
+## Build 005: interactive interface and website
+
+### ADR-037: Chat interface with session memory as a compact summary
+*Accepted, Build 005. Origin: user request F-11.*
+
+**Decision.** `trace` opens a `ChatSession`. Each message runs a *separate* task (its own
+checkpoints, verification, history row and undo), and the session passes the last 6 turns
+(request, outcome, summary, changed files) into the next task as context.
+
+**Alternative rejected:** one continuous model conversation across messages. It would grow without
+bound (cost, context limits), mix tool results from different tasks, and blur what `trace undo`
+should restore. A compact summary gives follow-ups what they need, keeps each task independently
+auditable, and the prompt tells the model to re-check files rather than trust stale memory.
+
+The setup wizard is the deferred Phase 1 first-run flow, *without* keyring storage: keys still come
+from environment variables, and the wizard prints the exact command to set one (P-10).
+
+### ADR-038: `answered` outcome for questions
+*Accepted, Build 005*
+
+A chat invites questions ("where is the retry logic?"), and forcing them into "diagnosed" produced
+reports that read as bug findings. `finish_task(outcome="answered")` maps to
+`StopReason.ANSWERED` → COMPLETED and renders as a Markdown answer. The prompt forbids changing files
+to answer a question; if files were changed anyway, the full report (with undo) is shown instead.
+
+### ADR-039: Cache and dependency directories are never protected user work
+*Accepted, Build 005 (live finding)*
+
+`dirty_files()` reported a tracked `__pycache__/*.pyc` as uncommitted work; pytest rewrites it on
+every run, so the write guard flagged every test run as a violation and discarded its result. The
+orchestrator now drops paths under any `context.ignore` directory (caches, dependencies, build
+output, VCS) from the protected set. Those directories were already excluded from the guard's
+fingerprint; protection now agrees with it.
+
+### ADR-040: The website is static and dependency-free, in `website/`
+*Accepted, Build 005. Origin: user request F-11.*
+
+Plain HTML/CSS/JS (no framework, no build step, no npm), so it can't break the Python project and
+can be served from GitHub Pages as is. Design from Inspo with raycast.com as the core reference,
+glassmorphism, and the user's palette (#FFF44F, #2E2E2E) as CSS tokens. Content rule: every claim
+and number is backed by the code or BUILD_LOG. **Not done:** a deployment workflow. Adding one would
+fail CI until Pages is enabled in the repository settings, which only the owner can do (P-11).
+
+
+---
+
 ## Rejected alternatives (summary)
 
 | Alternative | Rejected in | Reason |
@@ -499,6 +549,8 @@ cheap and testable. **Not yet:** token-accurate budgeting or summarization.
 | literal "never modify uncommitted files" | ADR-032 | would block the most common debugging case |
 | trusting the agent's own test choice for "fixed" | ADR-029 | it can verify a narrow or irrelevant subset |
 | protecting files only inside the editing tools | ADR-033 | commands can write files (proven live) |
+| one endless model conversation for the chat | ADR-037 | unbounded cost; mixes tasks; muddles undo |
+| a JS framework or build step for the website | ADR-040 | unnecessary for one static page; more to break |
 
 ---
 
@@ -517,6 +569,7 @@ Spec (human_feedback_protocol): *"Maintain a record of accepted and rejected fee
 | F-7 | 2026-11-25 | "Do not co-author it in commits" | **Accepted** | process rule: commits carry no co-author or attribution trailers |
 | F-8 | 2026-11-25 | "Move onto next phase" (after Build 002) | **Accepted** | Build 003 = Phase 3, the roadmap order (Phase 4 was recommended; the user chose the next phase) |
 | F-9 | 2026-11-25 | "Update architecture and decision md files with every phase and build detail" | **Accepted** | ADRs 019–028 written retroactively; docs kept current per build since |
+| F-11 | 2026-12-01 | "Upon loading the agent in the CLI the user is met with an interface and can chat; make a website (lander, usage, use cases, working); Inspo; glassmorphism; #FFF44F + #2E2E2E; raycast.com as core inspo; commit everything" | **Accepted** | ADR-037/038/040; Build 005 |
 | F-10 | 2026-11-26 | "Move on to build phase 4, update the readme and push to git; test it out; plan the phase where the agent can actually change code" | **Accepted** | Build 004 is that phase; README rewritten; live-tested on Gemini; pushed |
 
 ---
@@ -545,3 +598,5 @@ Spec (human_feedback_protocol): *"Maintain a record of accepted and rejected fee
 | P-7 | Confirm the interpretation of "never overwrite uncommitted changes" (ADR-032) | keep it: approval + backup, rather than an outright ban | Build 004 |
 | P-8 | Next: Phase 5 (benchmark harness) or finish Phase 1 (keyring, `trace init`) first | Phase 5: efficiency and reliability claims now need numbers, not anecdotes | Build 004 |
 | P-9 | Sandboxing commands (filesystem outside the project, network) | Phase 6 topic; the write guard only covers the project directory | Build 004 |
+| P-10 | Store keys in the OS keyring from the setup wizard | do it with the rest of Phase 1 (adds the `keyring` dependency) | Build 005 |
+| P-11 | Deploy the website with GitHub Pages | owner enables Pages (Settings → Pages → GitHub Actions); then add a deploy workflow | Build 005 |

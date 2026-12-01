@@ -17,7 +17,7 @@ followed by a passing verification.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from pydantic import ValidationError
@@ -37,6 +37,7 @@ from trace_agent.agent.executor import Approver, DenyAllApprover, ToolExecutor
 from trace_agent.agent.observation import ProgressMonitor, render_tool_result, repeat_warning
 from trace_agent.agent.prompts import DEFAULT_SYSTEM_PROMPT, build_task_message
 from trace_agent.agent.state import AgentTask, StopReason, TaskStateError
+from trace_agent.context.ignore import is_excluded_dir
 from trace_agent.core.messages import Message, Role, ToolCall, ToolDefinition
 from trace_agent.observability.events import EventSink, EventType, ExecutionEvent, InMemoryEventSink
 from trace_agent.providers.base import CompletionRequest, ModelProvider
@@ -110,7 +111,7 @@ class Orchestrator:
 
     # ------------------------------------------------------------------ public API
 
-    def run(self, description: str, project_root: Path) -> AgentTask:
+    def run(self, description: str, project_root: Path, *, session_context: str | None = None) -> AgentTask:
         root = project_root.resolve()
         task = AgentTask(description=description, project_root=root, max_iterations=self.settings.max_iterations)
         task.start()
@@ -124,6 +125,12 @@ class Orchestrator:
         )
         checkpoints = CheckpointStore(self.settings.checkpoint_dir, task.id, root) if self.settings.checkpoint_dir else None
         protected = dirty_files(root) if checkpoints is not None else None
+        if protected is not None:
+            # Caches, dependencies and build output are never "the user's work in progress" (found live:
+            # a tracked __pycache__/*.pyc made every pytest run look like a protection violation).
+            protected = frozenset(
+                p for p in protected if not any(is_excluded_dir(part) for part in PurePosixPath(p).parts[:-1])
+            )
         context = ToolContext(
             project_root=root,
             timeout_seconds=self.settings.tool_timeout_seconds,
@@ -156,7 +163,9 @@ class Orchestrator:
         )
         for event_type, payload in pending_events:
             emit(event_type, payload)
-        task_message = build_task_message(description, root, self.settings.mode, tool_names, context.test_command)
+        task_message = build_task_message(
+            description, root, self.settings.mode, tool_names, context.test_command, session_context
+        )
         messages: list[Message] = [Message.system(self.system_prompt), Message.user(task_message + opening)]
 
         try:

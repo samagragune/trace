@@ -56,6 +56,9 @@ Finishing:
   evidence (file:line references) and a concrete recommended fix.
 - outcome "no_fix_needed": the reported behaviour is correct or already fixed. Explain why.
 - outcome "insufficient_information": you cannot determine the cause. Say what is missing.
+- outcome "answered": the user asked a question (e.g. "what does this module do?") rather than
+  reporting a problem. Investigate as needed, then put a clear, direct answer in summary
+  (Markdown is fine). Do not change files to answer a question.
 - outcome "fixed": only when you changed code AND run_tests passed afterwards. Trace re-runs the
   project's tests itself and rejects an unverified claim. Summarize what you changed and why.
 - State your confidence honestly. Never claim something you did not observe.
@@ -91,6 +94,7 @@ def build_task_message(
     mode: ExecutionMode,
     tool_names: list[str],
     test_command: str | None = None,
+    session_context: str | None = None,
 ) -> str:
     can_modify = any(name in tool_names for name in ("edit_file", "apply_patch", "create_file"))
     if not can_modify:
@@ -114,5 +118,7 @@ def build_task_message(
         f"{_MODE_NOTES[mode]}\n"
         f"Available tools: {', '.join(tool_names)}.\n"
         f"{capability}\n{tests}\n\n"
-        f"Problem reported by the user:\n{description.strip()}"
+        + (f"Earlier in this chat session (for follow-up questions; re-check files before relying on it):\n"
+           f"{session_context.strip()}\n\n" if session_context else "")
+        + f"The user's message (a problem to fix or a question to answer):\n{description.strip()}"
     )

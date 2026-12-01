@@ -216,3 +216,64 @@ with real pytest subprocesses and only the model scripted), and the CLI `undo` c
 - The interactive approval prompt (y / n / a with a diff) is unit-tested, but has not yet been
   exercised by a human in a real terminal.
 - Token cost grew with 15 tools (41k–57k per task on this fixture).
+
+---
+
+## Build 005: interactive interface and website (2026-12-01)
+
+**Objective.** Running `trace` should meet the user with a real interface they can chat in, and the
+project should have a landing page that explains usage, use cases and how the agent works.
+
+**Delivered: CLI.**
+- `cli/chat.py` `ChatSession`: a welcome screen (lemon-yellow wordmark, project, detected languages
+  and test command, git state, model, mode, key status, example prompts), a first-run setup wizard
+  (provider → model → key check with exact shell commands → optional live connection test), the chat
+  loop, and slash commands `/help /mode /model /status /undo /history /verbose /clear /exit`.
+- **Session memory:** each turn's request, outcome, summary and changed files; the last 6 turns go
+  into the next task as context, so follow-ups work. `/clear` resets it.
+- **Questions get answers:** new outcome `answered` (`StopReason.ANSWERED` → COMPLETED), rendered
+  as Markdown in an "Answer" panel rather than a bug report.
+- `Orchestrator.run(..., session_context=...)` and `build_task_message(..., session_context)`.
+- Everything injectable (input, runner, approver, console), so whole conversations are tested
+  without a terminal or model.
+
+**Delivered: website** (`website/`: `index.html`, `styles.css`, `app.js`, `favicon.svg`; no build
+step, no dependencies beyond Google Fonts). Designed from an Inspo study (recommend + search +
+2 screen breakdowns): **raycast.com** as the core reference (centred two-line marquee hero over
+blurred diagonal light streaks, Inter + Geist Mono, pill CTAs, version line), CircleCI as the
+precedent for yellow-on-dark accents. Rendered as glassmorphism in **Lemon Yellow #FFF44F + Charcoal
+#2E2E2E**. Sections: hero → live terminal replay of the recorded Build 004 fix → how it works (the
+4-step loop) → use cases (bento) → safety → usage (tabs + modes table) → providers → CTA. All
+numbers on the page come from BUILD_LOG; there are no invented testimonials or metrics. Accessible
+tabs (arrow keys), skip link, `prefers-reduced-motion` honoured, `<noscript>` fallback for the replay.
+
+**Tests.** 329 passed, 1 skipped (the symlink test). New: 11 chat tests (welcome screen,
+question → answer, follow-up memory, `/clear`, `/mode` and `/model`, help/status/verbose/unknown
+commands, EOF exit, errors don't end the session, wizard success, missing-key guidance, bad choice,
+bounded memory) and 1 regression test for cache files in the protected set.
+
+**Live verification.**
+- `trace` launched in the fixture with Gemini: the welcome screen showed the project, the detected
+  `python -m pytest`, the git state, the model and the key; question 1 was answered; follow-up 2
+  ("Given that, what total would a gold customer with a 100.00 cart get?") **used the session memory**
+  to reach −1900; `/status` reported 2 remembered turns. When the model called a non-existent tool
+  (`finish_action`), Trace reported it back and the model recovered.
+- Website: rendered in headless Edge at 1440px and inside a true 390px iframe (headless Chromium
+  can't make a window narrower than ~500px, so the first mobile captures were misleading);
+  `scrollWidth` = viewport width, so there is no horizontal scroll.
+
+**Bugs found and fixed.**
+1. **Write-guard false positive (live).** A tracked `__pycache__/*.pyc` counted as the user's
+   uncommitted work, so every pytest run was flagged as a protection violation and its result
+   discarded. Cache, dependency and VCS directories are now never protected (ADR-039).
+2. Website: a nowrap install command widened the centred hero beyond a phone screen (now
+   `min-width: 0` + ellipsis); an orphaned last card in the bento grid (now a full-width row);
+   three-line and ragged headings (now `text-wrap: balance`); a hero stretched on very tall windows
+   (now capped at 900px).
+
+**Known limitations.**
+- No line editing beyond what the terminal provides (no history recall across sessions, no
+  multi-line input).
+- A question still offers all 15 tools (~40–50k tokens per answer on Flash-Lite).
+- Session memory lasts only for the session (not persisted).
+- The website isn't deployed yet: it needs GitHub Pages switched on.

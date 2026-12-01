@@ -52,6 +52,7 @@ class StopReason(StrEnum):
     VERIFIED_FIX = "verified_fix"
     NO_FIX_NEEDED = "no_fix_needed"
     DIAGNOSED = "diagnosed"  # root cause identified and reported; no changes made or verified
+    ANSWERED = "answered"  # the user asked a question (not a bug report) and got an answer
     ITERATION_LIMIT = "iteration_limit"
     NO_PROGRESS = "no_progress"
     INSUFFICIENT_INFORMATION = "insufficient_information"
@@ -66,6 +67,7 @@ _STATUS_FOR_REASON: dict[StopReason, TaskStatus] = {
     StopReason.VERIFIED_FIX: TaskStatus.COMPLETED,
     StopReason.NO_FIX_NEEDED: TaskStatus.COMPLETED,
     StopReason.DIAGNOSED: TaskStatus.COMPLETED,
+    StopReason.ANSWERED: TaskStatus.COMPLETED,
     StopReason.ITERATION_LIMIT: TaskStatus.STOPPED,
     StopReason.NO_PROGRESS: TaskStatus.STOPPED,
     StopReason.INSUFFICIENT_INFORMATION: TaskStatus.STOPPED,
