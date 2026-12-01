@@ -1,0 +1,5 @@
+# Only the static site is deployed. Everything else (Python package, tests, docs,
+# virtualenv, local secrets) never leaves the machine.
+/*
+!website
+!vercel.json

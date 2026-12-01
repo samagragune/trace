@@ -8,7 +8,12 @@ dist/
 .pytest_cache/
 .coverage
 htmlcov/
+benchmarks/results/
+
+# Secrets: .env, .env.local (Vercel writes a deployment token there), etc.
 .env
 .env.*
 !.env.example
-benchmarks/results/
+
+# Vercel CLI project link
+.vercel/
