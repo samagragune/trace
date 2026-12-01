@@ -277,3 +277,23 @@ bounded memory) and 1 regression test for cache files in the protected set.
 - A question still offers all 15 tools (~40–50k tokens per answer on Flash-Lite).
 - Session memory lasts only for the session (not persisted).
 - The website isn't deployed yet: it needs GitHub Pages switched on.
+
+### Build 005 follow-up: website live on Vercel (2026-12-01)
+
+**Problem.** The Vercel project (`git-rekt1/trace`, connected to the GitHub repo) failed in 3s with
+`PYTHON_ENTRYPOINT_NOT_FOUND`: Vercel saw `pyproject.toml`, applied its **Python** preset
+(`pip install -r requirements.txt`) and looked for a web-app entrypoint. Its suggested fix (point
+`[tool.vercel] entrypoint` at the Typer CLI) would have deployed the CLI as a serverless function;
+the site is static files in `website/`.
+
+**Fix.** `vercel.json`: `framework: null`, empty install/build commands, `outputDirectory: website`,
+`cleanUrls`, and security headers (nosniff, referrer policy, frame denial, permissions policy).
+`.vercelignore` uploads only `website/` + `vercel.json` from CLI deploys. `.gitignore` covers
+`.vercel/` and `.env.local` (where `vercel link` writes a deployment token).
+
+**Verified.** A preview deployment from the CLI was Ready; the push-triggered production deployment
+was Ready in 2s. On **https://trace-beryl-two.vercel.app**: `/`, `/styles.css`, `/app.js` and
+`/favicon.svg` return 200 with the correct types and the headers are present; `/.env`,
+`/pyproject.toml` and `/src/...` return 404 (nothing but the site is published); a browser capture of
+the live page matches the local build. Team and branch aliases return 302 (Vercel's default
+deployment protection).

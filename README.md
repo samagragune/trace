@@ -55,10 +55,12 @@ question and it answers. Follow-ups remember the conversation. Slash commands:
 
 ## Website
 
-A landing page lives in [`website/`](website/): static HTML/CSS/JS, no build step.
-Preview it locally with `python -m http.server -d website 8000`. To publish it, enable GitHub Pages
-with **GitHub Actions** as the source (branch-based Pages can only serve the repository root or
-`/docs`), then add a Pages deploy workflow for the `website/` folder.
+**Live: https://trace-beryl-two.vercel.app**
+
+The landing page lives in [`website/`](website/): static HTML/CSS/JS, no build step. It deploys to
+Vercel on every push to `main`. `vercel.json` tells Vercel to serve `website/` as-is, because
+otherwise Vercel sees `pyproject.toml` and tries to run the Python CLI as a web app. Preview locally
+with `python -m http.server -d website 8000`.
 
 ## Execution modes
 

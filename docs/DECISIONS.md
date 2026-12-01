@@ -527,6 +527,7 @@ can be served from GitHub Pages as is. Design from Inspo with raycast.com as the
 glassmorphism, and the user's palette (#FFF44F, #2E2E2E) as CSS tokens. Content rule: every claim
 and number is backed by the code or BUILD_LOG. **Not done:** a deployment workflow. Adding one would
 fail CI until Pages is enabled in the repository settings, which only the owner can do (P-11).
+**Update:** deployed on Vercel instead (owner's choice). `vercel.json` overrides Vercel's Python auto-detection, which had failed with `PYTHON_ENTRYPOINT_NOT_FOUND`, and serves `website/` with no build step.
 
 
 ---
@@ -599,4 +600,4 @@ Spec (human_feedback_protocol): *"Maintain a record of accepted and rejected fee
 | P-8 | Next: Phase 5 (benchmark harness) or finish Phase 1 (keyring, `trace init`) first | Phase 5: efficiency and reliability claims now need numbers, not anecdotes | Build 004 |
 | P-9 | Sandboxing commands (filesystem outside the project, network) | Phase 6 topic; the write guard only covers the project directory | Build 004 |
 | P-10 | Store keys in the OS keyring from the setup wizard | do it with the rest of Phase 1 (adds the `keyring` dependency) | Build 005 |
-| P-11 | Deploy the website with GitHub Pages | owner enables Pages (Settings → Pages → GitHub Actions); then add a deploy workflow | Build 005 |
+| P-11 | ~~Deploy the website~~ | **Resolved**: Vercel (git integration) with `vercel.json` serving `website/` statically; live at https://trace-beryl-two.vercel.app | Build 005 |
