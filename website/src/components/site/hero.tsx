@@ -5,7 +5,8 @@ import { ButtonLink, CopyCommand, Mark, REPO, Wrap } from "./primitives";
 export function Hero() {
   return (
     <section id="top" className="relative isolate -mt-16 flex min-h-[min(100svh,880px)] items-center overflow-hidden pt-16">
-      <GridPulse cell={28} className="-z-10" />
+      {/* Starts below the 64px nav so lit cells never sit behind the menu links. */}
+      <GridPulse cell={28} className="-z-10 top-16" />
       <Wrap className="py-16 md:py-24">
         <p data-grid-avoid className="mb-7 font-mono text-xs uppercase tracking-[0.18em] text-muted">
           <span className="text-lemon">v0.1.0</span> &nbsp;/&nbsp; open-source debugging agent
