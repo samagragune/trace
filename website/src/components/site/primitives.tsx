@@ -28,10 +28,10 @@ export function SectionHead({
         <span className="text-lemon">{index}</span> / {label}
       </p>
       <div className="grid gap-5">
-        <h2 className="font-display text-[clamp(34px,5vw,64px)] leading-[0.98] tracking-[-0.01em] [text-wrap:balance]">
+        <h2 className="font-display text-[clamp(28px,3.6vw,46px)] leading-[1.02] tracking-[-0.01em] [text-wrap:balance]">
           {title}
         </h2>
-        {children ? <p className="max-w-[62ch] text-[17px] leading-relaxed text-muted">{children}</p> : null}
+        {children ? <p className="max-w-[62ch] text-[15px] leading-relaxed text-muted md:text-base">{children}</p> : null}
       </div>
     </header>
   );
@@ -49,7 +49,7 @@ export function ButtonLink({
   return (
     <a
       className={cn(
-        "inline-flex h-12 items-center justify-center gap-2 rounded-md px-5 text-[15px] font-semibold no-underline transition-colors",
+        "inline-flex h-11 items-center justify-center gap-2 rounded-md px-5 text-sm font-semibold no-underline transition-colors",
         variant === "primary"
           ? "bg-lemon text-charcoal hover:bg-[#fff8a0]"
           : "border border-line text-foreground hover:border-foreground/40 hover:bg-white/5",
@@ -83,7 +83,7 @@ export function CopyCommand({ className }: { className?: string }) {
       type="button"
       onClick={copy}
       className={cn(
-        "glass group flex h-12 min-w-0 max-w-full items-center gap-3 rounded-md pl-4 pr-1.5 text-left font-mono text-[13px] transition-colors hover:border-lemon/50",
+        "glass group flex h-11 min-w-0 max-w-full items-center gap-3 rounded-md pl-4 pr-1.5 text-left font-mono text-xs transition-colors hover:border-lemon/50",
         className,
       )}
       aria-label={`Copy install command: ${INSTALL}`}

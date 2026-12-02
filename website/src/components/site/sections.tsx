@@ -32,9 +32,9 @@ export function How() {
                 i % 2 === 1 && "md:pl-6 xl:pl-6",
               )}
             >
-              <span className="font-display text-5xl leading-none text-lemon">0{i + 1}</span>
-              <h3 className="font-display text-[26px] leading-tight">{title}</h3>
-              <p className="flex-1 text-[15px] leading-relaxed text-muted">{text}</p>
+              <span className="font-display text-4xl leading-none text-lemon">0{i + 1}</span>
+              <h3 className="font-display text-[22px] leading-tight">{title}</h3>
+              <p className="flex-1 text-sm leading-relaxed text-muted">{text}</p>
               <code className="font-mono text-xs text-faint">{tools}</code>
             </li>
           ))}
@@ -97,9 +97,9 @@ export function UseCases() {
                 c.wide && "md:col-span-2",
               )}
             >
-              <h3 className="font-display text-[24px] leading-tight">{c.title}</h3>
-              <p className="text-[15px] leading-relaxed text-muted">{c.text}</p>
-              <p className="mt-auto rounded-md border border-line bg-ink/70 px-3.5 py-3 font-mono text-[13px] leading-relaxed [overflow-wrap:anywhere]">
+              <h3 className="font-display text-[20px] leading-tight">{c.title}</h3>
+              <p className="text-sm leading-relaxed text-muted">{c.text}</p>
+              <p className="mt-auto rounded-md border border-line bg-ink/70 px-3.5 py-3 font-mono text-xs leading-relaxed [overflow-wrap:anywhere]">
                 <span className="mr-2 text-lemon" aria-hidden>
                   {c.shell ? "$" : "trace >"}
                 </span>
@@ -136,8 +136,8 @@ export function Safety() {
           {SAFETY.map(([title, text]) => (
             <li key={title} className="grid grid-cols-[18px_1fr] gap-x-4 gap-y-1.5 border-b border-line py-6">
               <span aria-hidden className="mt-1.5 size-[14px] rounded-[3px] bg-lemon" />
-              <h3 className="text-[17px] font-semibold">{title}</h3>
-              <p className="col-start-2 text-[15px] leading-relaxed text-muted [&_code]:font-mono [&_code]:text-[0.9em] [&_code]:text-lemon">
+              <h3 className="text-[15px] font-semibold">{title}</h3>
+              <p className="col-start-2 text-sm leading-relaxed text-muted [&_code]:font-mono [&_code]:text-[0.9em] [&_code]:text-lemon">
                 {text}
               </p>
             </li>
@@ -255,7 +255,7 @@ export function Usage() {
                 id={`panel-${t.id}`}
                 aria-labelledby={`tab-${t.id}`}
                 hidden={active !== t.id}
-                className="m-0 min-h-[260px] overflow-x-auto px-5 py-5 font-mono text-[13px] leading-[1.8]"
+                className="m-0 min-h-[240px] overflow-x-auto px-5 py-5 font-mono text-[12.5px] leading-[1.8]"
               >
                 {t.body}
               </pre>
@@ -263,7 +263,7 @@ export function Usage() {
           </div>
 
           <div>
-            <h3 className="font-display text-[26px]">Three modes, your call.</h3>
+            <h3 className="font-display text-[22px]">Three modes, your call.</h3>
             <table className="mt-5 w-full border-collapse text-sm">
               <thead>
                 <tr className="font-mono text-[11px] uppercase tracking-[0.12em] text-faint">
@@ -311,7 +311,7 @@ export function Providers() {
     <section aria-label="Supported model providers" className="border-y border-line py-8">
       <Wrap className="flex flex-wrap items-baseline gap-x-8 gap-y-3">
         <p className="font-mono text-xs uppercase tracking-[0.18em] text-muted">Bring your own model</p>
-        <ul className="flex flex-wrap gap-x-7 gap-y-2 font-display text-[clamp(20px,2.4vw,28px)] text-foreground/70">
+        <ul className="flex flex-wrap gap-x-7 gap-y-2 font-display text-[clamp(17px,1.8vw,22px)] text-foreground/65">
           {["Google Gemini", "Groq", "OpenRouter", "Ollama", "OpenAI-compatible"].map((p) => (
             <li key={p} className="transition-colors hover:text-lemon">
               {p}
@@ -328,10 +328,10 @@ export function Closing() {
     <section className="relative isolate overflow-hidden py-[clamp(96px,14vw,180px)]">
       <GridPulse cell={28} className="-z-10" />
       <Wrap>
-        <h2 className="guard max-w-[14ch] font-display text-[clamp(44px,7vw,96px)] leading-[0.95]">
+        <h2 className="guard max-w-[16ch] font-display text-[clamp(32px,5vw,68px)] leading-[1]">
           Stop reading stack traces <Mark>alone.</Mark>
         </h2>
-        <p data-grid-avoid className="guard mt-7 max-w-[54ch] text-[17px] leading-relaxed text-foreground/80">
+        <p data-grid-avoid className="guard mt-6 max-w-[54ch] text-[15px] leading-relaxed text-foreground/75 md:text-base">
           Open source and MIT licensed. Every decision Trace makes is logged, and every design choice is documented.
         </p>
         <div className="mt-9 flex max-w-full flex-col gap-3 sm:flex-row sm:flex-wrap">

@@ -18,12 +18,12 @@
   /* Brand: Lemon Yellow + Charcoal (given). */
   --color-lemon: #fff44f;
   --color-charcoal: #2e2e2e;
-  --color-ink: #222222; /* deeper charcoal for wells */
-  --color-background: #2e2e2e;
+  --color-ink: #141414; /* wells (code, prompts) */
+  --color-background: #0a0a0a; /* near-black ground: the grid's colour reads best on it */
   --color-foreground: #f3f1e7;
   --color-muted: #aaa89e;
   --color-faint: #7d7b74;
-  --color-line: rgb(243 241 231 / 0.11);
+  --color-line: rgb(243 241 231 / 0.1);
   --color-ok: #a6e39a;
   --color-bad: #ff9584;
 
@@ -68,8 +68,9 @@
 
 @layer components {
   /* Glass: frosted charcoal over the grid, a hairline edge and a top highlight. */
+  /* Charcoal (#2E2E2E) is the surface colour; black is the ground. */
   .glass {
-    background: rgb(46 46 46 / 0.62);
+    background: rgb(46 46 46 / 0.42);
     -webkit-backdrop-filter: blur(14px) saturate(130%);
     backdrop-filter: blur(14px) saturate(130%);
     border: 1px solid var(--color-line);

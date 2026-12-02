@@ -352,3 +352,15 @@ The site now lives at **https://trace-debugger.vercel.app**, added to the Vercel
 project domain so every production deployment updates it. `trace.vercel.app` belongs to someone
 else (vercel.app names are global). The auto-generated `trace-beryl-two.vercel.app` still works.
 A custom domain (for example `trace.dev`) would have to be bought and is left to the owner.
+
+### Build 006 follow-up: darker ground, smaller type, new headline (2026-12-02)
+
+User feedback: darker, near-black background with the palette as accents; smaller type; and the
+headline "Describe what's broken. Trace fixes it." read as generic AI copy.
+- Ground #0A0A0A; charcoal #2E2E2E now colours the surfaces (glass at 42%), lemon is the accent. The
+  hairline grid and GridPulse cells read more clearly on black.
+- Type scaled down: hero clamp(36px..84px), section heads clamp(28px..46px), body 14 to 16px.
+- New headline: **"From stack trace to passing tests."**, concrete about what Trace does and naming
+  its verification promise. The subline describes the actual loop (reproduce, locate, smallest
+  fix, rerun tests). Title and meta description were updated to match.
+- Checked at 1440px and at a true 390px: no horizontal scroll.

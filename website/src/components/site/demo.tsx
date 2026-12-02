@@ -156,7 +156,7 @@ export function Demo() {
           <pre
             ref={term}
             aria-label="Terminal replay of a Trace session fixing a checkout bug"
-            className="m-0 min-h-[430px] overflow-x-auto whitespace-pre px-5 py-5 font-mono text-[12px] leading-[1.7] sm:text-[13px]"
+            className="m-0 min-h-[430px] overflow-x-auto whitespace-pre px-5 py-5 font-mono text-[11.5px] leading-[1.7] sm:text-[12.5px]"
           >
             {segs.map(([style, text], i) => (
               <span key={i} className={STYLE[style]}>
@@ -175,7 +175,7 @@ export function Demo() {
           {STATS.map(([value, label]) => (
             <div key={value} className="border-b border-line py-5 pr-4 md:border-b-0 md:border-r md:px-5 md:first:pl-0 md:last:border-r-0">
               <dt className="sr-only">{label}</dt>
-              <dd className="m-0 whitespace-nowrap font-display text-[clamp(26px,2.6vw,34px)] leading-none text-lemon">{value}</dd>
+              <dd className="m-0 whitespace-nowrap font-display text-[clamp(22px,2vw,28px)] leading-none text-lemon">{value}</dd>
               <dd className="m-0 mt-2 text-sm leading-snug text-muted">{label}</dd>
             </div>
           ))}
