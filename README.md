@@ -55,7 +55,7 @@ question and it answers. Follow-ups remember the conversation. Slash commands:
 
 ## Website
 
-**Live: https://trace-beryl-two.vercel.app**
+**Live: https://trace-debugger.vercel.app**
 
 The landing page lives in [`website/`](website/): Vite + React + TypeScript + Tailwind v4, in the
 shadcn layout (`components.json`, `src/components/ui/`, `src/lib/utils.ts`). It deploys to Vercel on

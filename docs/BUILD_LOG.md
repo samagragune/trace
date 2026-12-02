@@ -345,3 +345,10 @@ flag).
 **Not done.** The user declined a CLI preview deployment, so production is deployed straight from
 the push via the GitHub integration (verified after the push). npm 11 blocked postinstall scripts
 for `@tailwindcss/oxide` and `esbuild` locally; their prebuilt binaries made that harmless.
+
+### Build 006 follow-up: domain (2026-12-02)
+
+The site now lives at **https://trace-debugger.vercel.app**, added to the Vercel project as a
+project domain so every production deployment updates it. `trace.vercel.app` belongs to someone
+else (vercel.app names are global). The auto-generated `trace-beryl-two.vercel.app` still works.
+A custom domain (for example `trace.dev`) would have to be bought and is left to the owner.

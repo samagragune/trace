@@ -635,4 +635,4 @@ Spec (human_feedback_protocol): *"Maintain a record of accepted and rejected fee
 | P-9 | Sandboxing commands (filesystem outside the project, network) | Phase 6 topic; the write guard only covers the project directory | Build 004 |
 | P-10 | Store keys in the OS keyring from the setup wizard | do it with the rest of Phase 1 (adds the `keyring` dependency) | Build 005 |
 | P-12 | Acquire an FH Lecturis **web** licence from the foundry (not the befonts trial) | then add the `.woff2` and uncomment one `@font-face` in `website/src/index.css` | Build 006 |
-| P-11 | ~~Deploy the website~~ | **Resolved**: Vercel (git integration) with `vercel.json` serving `website/` statically; live at https://trace-beryl-two.vercel.app | Build 005 |
+| P-11 | ~~Deploy the website~~ | **Resolved**: Vercel (git integration) with `vercel.json` serving `website/` statically; live at https://trace-debugger.vercel.app | Build 005 |
