@@ -1,0 +1,102 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------ licensed display font slot
+   FH Lecturis is the intended display face. The only copy available is a trial ("FH Lecturis
+   Test", Personal Use Only, 67 glyphs), which may not be published. Once a web licence is held,
+   drop the licensed .woff2 into public/fonts/ and uncomment this block: --font-display already
+   lists "FH Lecturis Web" first, so nothing else changes.
+
+@font-face {
+  font-family: "FH Lecturis Web";
+  src: url("/fonts/fh-lecturis-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+*/
+
+@theme {
+  /* Brand: Lemon Yellow + Charcoal (given). */
+  --color-lemon: #fff44f;
+  --color-charcoal: #2e2e2e;
+  --color-ink: #222222; /* deeper charcoal for wells */
+  --color-background: #2e2e2e;
+  --color-foreground: #f3f1e7;
+  --color-muted: #aaa89e;
+  --color-faint: #7d7b74;
+  --color-line: rgb(243 241 231 / 0.11);
+  --color-ok: #a6e39a;
+  --color-bad: #ff9584;
+
+  /* Stencil grotesk display (free stand-in for FH Lecturis), technical sans + mono. */
+  --font-display: "FH Lecturis Web", "Allerta Stencil", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 80px;
+  }
+  body {
+    background: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  ::selection {
+    background: var(--color-lemon);
+    color: var(--color-charcoal);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-lemon);
+    outline-offset: 3px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Glass: frosted charcoal over the grid, a hairline edge and a top highlight. */
+  .glass {
+    background: rgb(46 46 46 / 0.62);
+    -webkit-backdrop-filter: blur(14px) saturate(130%);
+    backdrop-filter: blur(14px) saturate(130%);
+    border: 1px solid var(--color-line);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07);
+  }
+  /* The page colour as a halo, so lit grid cells never crowd the letters (from the GridPulse demo). */
+  .guard {
+    text-shadow:
+      0 0 6px var(--color-background),
+      0 0 14px var(--color-background),
+      0 0 30px var(--color-background),
+      0 0 52px var(--color-background);
+  }
+  /* A highlighter stroke behind words, like marking up a printout. */
+  .mark {
+    background: linear-gradient(transparent 12%, var(--color-lemon) 12%, var(--color-lemon) 92%, transparent 92%);
+    color: var(--color-charcoal);
+    padding-inline: 0.12em;
+    margin-inline: -0.06em;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+    text-shadow: none;
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}

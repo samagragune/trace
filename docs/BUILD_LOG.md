@@ -297,3 +297,51 @@ was Ready in 2s. On **https://trace-beryl-two.vercel.app**: `/`, `/styles.css`, 
 `/pyproject.toml` and `/src/...` return 404 (nothing but the site is published); a browser capture of
 the live page matches the local build. Team and branch aliases return 302 (Vercel's default
 deployment protection).
+
+---
+
+## Build 006: website redesign (React + shadcn, stencil type, GridPulse) (2026-12-02)
+
+**Objective (user feedback F-12).** "The website is very much AI": make it distinctive, use a
+stylised font (FH Lecturis was supplied), and integrate the supplied `GridPulse` React component.
+
+**Decisions taken with the user.**
+- **Font licensing.** The supplied file is "FH Lecturis **Test**", licensed *Personal Use Only*
+  (befonts.com), with only 67 glyphs (no apostrophe, `?`, `:`, quotes or brackets). Publishing it
+  would breach the licence and redistribute the file. The user chose an openly licensed lookalike.
+  A specimen comparison (rendered locally, never committed) picked **Allerta Stencil**: a
+  normal-width stencil grotesk like Lecturis. Saira Stencil, Stick No Bills and Big Shoulders
+  Stencil were too heavy or condensed. FH Lecturis has a ready slot in `src/index.css`
+  (ADR-042, P-12).
+- **Stack.** The user chose to migrate `website/` to Vite + React + TypeScript + Tailwind v4 in the
+  shadcn layout and improve the design, rather than port GridPulse to plain JS (ADR-041).
+
+**Delivered.**
+- `website/`: `package.json` (exact pins, all releases well over two weeks old), `vite.config.ts`
+  (`@` → `src` alias), `tsconfig.json`, `components.json`, `src/lib/utils.ts` (`cn`),
+  `src/components/ui/grid-pulse.tsx` (**verbatim** from the brief), `src/components/site/*`
+  (nav, hero, demo, sections, primitives), `src/index.css` (Tailwind v4 `@theme` tokens).
+- **Design, de-"AI"-ed:** no glow blobs or glowing text, and no Inter. The type does the work:
+  Allerta Stencil headlines, IBM Plex Sans body, IBM Plex Mono labels and code. An editorial grid
+  with numbered section labels (`02 / How it works`) in a left column, hairline rules, smaller
+  radii, flat lemon buttons, and a highlighter mark on key phrases. GridPulse is the hero and
+  closing background (text avoidance via `data-grid-avoid` plus the demo's `guard` halo). Glass is
+  kept, subtle (nav, terminal, cards). Palette unchanged: #FFF44F + #2E2E2E.
+- Accessibility: ARIA tabs with arrow keys, a skip link, a copy-button status for screen readers,
+  a `figcaption` for the animated terminal, `prefers-reduced-motion` (GridPulse sleeps; the replay
+  renders instantly), and a `<noscript>` summary.
+- `vercel.json`: install `npm ci --prefix website`, build `npm run build --prefix website`, output
+  `website/dist`; immutable caching for hashed `/assets/*`. `.vercelignore` and `.gitignore`
+  exclude `node_modules` and `dist`.
+
+**Verified.** `tsc --noEmit` and the production build pass (CSS 21 kB, JS 77 kB gzipped); a clean
+`npm ci` + build from the repository root, exactly as Vercel runs them, succeeds. Screenshots at
+1440px and at a true 390px (iframe harness): no horizontal scroll (`scrollWidth` = `clientWidth`).
+**Fixed during review:** the highlight split across two lines (the phrase is now unbreakable on its
+own line); a stat value wrapping ("1 command"); and a use-case prefix bug (deciding between
+`trace >` and `$` by stringifying JSX, which is always `[object Object]`, so it's now an explicit
+flag).
+
+**Not done.** The user declined a CLI preview deployment, so production is deployed straight from
+the push via the GitHub integration (verified after the push). npm 11 blocked postinstall scripts
+for `@tailwindcss/oxide` and `esbuild` locally; their prebuilt binaries made that harmless.

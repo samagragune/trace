@@ -1,0 +1,371 @@
+import * as React from "react";
+
+import { GridPulse } from "@/components/ui/grid-pulse";
+import { cn } from "@/lib/utils";
+
+import { Logo } from "./nav";
+import { ButtonLink, CopyCommand, Mark, REPO, Section, SectionHead, Wrap } from "./primitives";
+
+/* ------------------------------------------------------------------ how it works */
+
+const LOOP = [
+  ["Observe", "Before the first model call, Trace detects your languages, test command and git state, parses any stack trace you pasted, and pulls up the code at the failing lines.", "get_project_info · parse_stack_trace"],
+  ["Reason", "The model reads code, searches, inspects logs and git history, and records hypotheses, marking each one supported or rejected with file:line evidence.", "read_file · search_code · record_hypothesis"],
+  ["Act", "Edits are exact, small and backed up first. Every action is checked against your mode; anything risky shows you the diff and waits for a yes.", "edit_file · apply_patch · run_command"],
+  ["Verify", "The model's word isn't enough. Trace accepts “fixed” only after a code change followed by a passing test run, and runs your test command itself to be sure.", "run_tests · independent verification"],
+] as const;
+
+export function How() {
+  return (
+    <Section id="how">
+      <Wrap>
+        <SectionHead index="02" label="How it works" title={<>Observe. Reason. Act. <Mark>Verify.</Mark></>}>
+          The model decides what to do next. Trace decides what it&rsquo;s allowed to do, runs it, and reports exactly what
+          happened. There&rsquo;s no scripted sequence: every step depends on the last result.
+        </SectionHead>
+        <ol className="grid border-t border-line md:ml-[260px] md:grid-cols-2 xl:grid-cols-4">
+          {LOOP.map(([title, text, tools], i) => (
+            <li
+              key={title}
+              className={cn(
+                "flex flex-col gap-3 border-b border-line py-7 md:pr-6 xl:border-b-0 xl:border-r xl:px-6 xl:first:pl-0 xl:last:border-r-0",
+                i % 2 === 1 && "md:pl-6 xl:pl-6",
+              )}
+            >
+              <span className="font-display text-5xl leading-none text-lemon">0{i + 1}</span>
+              <h3 className="font-display text-[26px] leading-tight">{title}</h3>
+              <p className="flex-1 text-[15px] leading-relaxed text-muted">{text}</p>
+              <code className="font-mono text-xs text-faint">{tools}</code>
+            </li>
+          ))}
+        </ol>
+      </Wrap>
+    </Section>
+  );
+}
+
+/* ------------------------------------------------------------------ use cases */
+
+const CASES: { title: string; text: string; prompt: React.ReactNode; shell?: boolean; wide?: boolean }[] = [
+  {
+    title: "Fix a failing test",
+    text: "Point Trace at the symptom. It reproduces the failure, finds the root cause (often in a different file from where it crashes) and proves the fix with your own test suite.",
+    prompt: <>Checkout fails for gold customers with &lsquo;ValueError: order total cannot be negative&rsquo;. Fix it.</>,
+    wide: true,
+  },
+  {
+    title: "Read a stack trace from CI",
+    text: "Paste it. Python, JavaScript, Java, Go, Rust and Ruby traces are mapped onto your files, even from a CI machine's paths.",
+    prompt: <>This started failing in CI, why? <span className="text-faint">(paste trace)</span></>,
+  },
+  {
+    title: "Understand unfamiliar code",
+    text: "Ask questions, get answers rather than bug reports. Follow-ups remember the conversation.",
+    prompt: "Where is the retry logic for payments?",
+  },
+  {
+    title: "Dig through logs",
+    text: "Trace finds log files, pulls the error lines with context, and connects them to the code that wrote them.",
+    prompt: "The worker crashed overnight. Check the logs.",
+  },
+  {
+    title: "Plan-only reviews",
+    text: "In plan mode Trace investigates and recommends a fix but never touches a file.",
+    prompt: <>trace run &quot;…&quot; --mode plan</>,
+    shell: true,
+  },
+  {
+    title: "Fully local, if you want",
+    text: "Use Ollama or any OpenAI-compatible server (LM Studio, vLLM, llama.cpp) and nothing leaves your machine.",
+    prompt: "trace config set-profile local -p ollama -m qwen2.5-coder:7b",
+    shell: true,
+    wide: true,
+  },
+];
+
+export function UseCases() {
+  return (
+    <Section id="use-cases">
+      <Wrap>
+        <SectionHead index="03" label="Use cases" title="Ask it like you'd ask a teammate." />
+        <div className="grid gap-3 md:ml-[260px] md:grid-cols-2">
+          {CASES.map((c) => (
+            <article
+              key={c.title}
+              className={cn(
+                "glass flex flex-col gap-3 rounded-lg p-6 transition-colors hover:border-lemon/30",
+                c.wide && "md:col-span-2",
+              )}
+            >
+              <h3 className="font-display text-[24px] leading-tight">{c.title}</h3>
+              <p className="text-[15px] leading-relaxed text-muted">{c.text}</p>
+              <p className="mt-auto rounded-md border border-line bg-ink/70 px-3.5 py-3 font-mono text-[13px] leading-relaxed [overflow-wrap:anywhere]">
+                <span className="mr-2 text-lemon" aria-hidden>
+                  {c.shell ? "$" : "trace >"}
+                </span>
+                {c.prompt}
+              </p>
+            </article>
+          ))}
+        </div>
+      </Wrap>
+    </Section>
+  );
+}
+
+/* ------------------------------------------------------------------ safety */
+
+const SAFETY = [
+  ["Every change can be undone", <>Originals are backed up before the first edit. <code>trace undo</code> restores them, and skips any file you&rsquo;ve changed since.</>],
+  ["Your work in progress is protected", <>Files with uncommitted git changes need your explicit approval, even in <code>auto</code> mode.</>],
+  ["“No” means no", "Denied a change? No command can make it either. Trace checks the project after every command and reverts writes to protected files."],
+  ["No shell, screened commands", <>Tests and linters run freely. <code>rm</code> and <code>git reset</code> always ask. <code>sudo</code>, <code>git push</code> and <code>npm publish</code> never run.</>],
+  ["Fixed means verified", "A claim of success is rejected unless Trace saw a change and then a passing test run that it executed itself."],
+  ["Your keys stay yours", "Never written to config or history, redacted from all output, and hidden from every command the agent runs."],
+] as const;
+
+export function Safety() {
+  return (
+    <Section id="safety">
+      <Wrap>
+        <SectionHead index="04" label="Safety by design" title="An agent you can let into your repo.">
+          A model&rsquo;s tool call is a request, never permission. These guarantees are enforced in code, not in the
+          prompt, so a bad model answer can&rsquo;t switch them off.
+        </SectionHead>
+        <ul className="grid border-t border-line md:ml-[260px] md:grid-cols-2 md:gap-x-10">
+          {SAFETY.map(([title, text]) => (
+            <li key={title} className="grid grid-cols-[18px_1fr] gap-x-4 gap-y-1.5 border-b border-line py-6">
+              <span aria-hidden className="mt-1.5 size-[14px] rounded-[3px] bg-lemon" />
+              <h3 className="text-[17px] font-semibold">{title}</h3>
+              <p className="col-start-2 text-[15px] leading-relaxed text-muted [&_code]:font-mono [&_code]:text-[0.9em] [&_code]:text-lemon">
+                {text}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </Wrap>
+    </Section>
+  );
+}
+
+/* ------------------------------------------------------------------ usage */
+
+const TABS = [
+  {
+    id: "start",
+    label: "Quick start",
+    body: (
+      <>
+        <C># 1. install</C>
+        {"\npip install git+https://github.com/samagragune/trace\n\n"}
+        <C># 2. bring your own key (or use Ollama: no key at all)</C>
+        {"\nexport GEMINI_API_KEY=...\n\n"}
+        <C># 3. open the chat in your project; first run walks you through setup</C>
+        {"\ncd my-project\ntrace"}
+      </>
+    ),
+  },
+  {
+    id: "chat",
+    label: "Chat",
+    body: (
+      <>
+        <Y>trace &gt;</Y> What discount does a gold customer get?{"\n"}
+        <C>  Answer: 20, stored as a whole number in TIER_DISCOUNTS…</C>
+        {"\n\n"}
+        <Y>trace &gt;</Y> Given that, what would a 100.00 cart total?{"\n"}
+        <C>  Answer: 100 × (1 − 20) = −1900, which raises ValueError…</C>
+        {"\n\n"}
+        <Y>trace &gt;</Y> /mode auto{"\n"}
+        <Y>trace &gt;</Y> Fix it.{"\n"}
+        <C>  Status: completed (verified_fix) | Undo: trace undo &lt;task&gt;</C>
+      </>
+    ),
+  },
+  {
+    id: "commands",
+    label: "Commands",
+    body: (
+      <>
+        {"trace                               "}<C># interactive chat</C>
+        {'\ntrace run "<problem>" --mode auto    '}<C># one-shot</C>
+        {"\ntrace undo [task]                   "}<C># restore files a task changed</C>
+        {"\ntrace history                       "}<C># past tasks and full traces</C>
+        {"\ntrace config set-profile ...        "}<C># providers and models</C>
+        {"\ntrace config test                   "}<C># check key, model and quota</C>
+        {"\n\n"}<C># inside the chat</C>
+        {"\n/help  /mode  /model  /status  /undo  /history  /clear  /exit"}
+      </>
+    ),
+  },
+] as const;
+
+function C({ children }: { children: React.ReactNode }) {
+  return <span className="text-faint">{children}</span>;
+}
+function Y({ children }: { children: React.ReactNode }) {
+  return <span className="text-lemon">{children}</span>;
+}
+
+export function Usage() {
+  const [active, setActive] = React.useState<string>(TABS[0].id);
+  const refs = React.useRef<(HTMLButtonElement | null)[]>([]);
+
+  const onKey = (e: React.KeyboardEvent, i: number) => {
+    const delta = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!delta) return;
+    const next = (i + delta + TABS.length) % TABS.length;
+    setActive(TABS[next].id);
+    refs.current[next]?.focus();
+  };
+
+  return (
+    <Section id="usage">
+      <Wrap>
+        <SectionHead index="05" label="Usage" title="Up and running in a minute." />
+        <div className="grid gap-10 md:ml-[260px] lg:grid-cols-[1.4fr_1fr]">
+          <div className="glass overflow-hidden rounded-lg">
+            <div role="tablist" aria-label="Usage examples" className="flex gap-1 overflow-x-auto border-b border-line p-2">
+              {TABS.map((t, i) => (
+                <button
+                  key={t.id}
+                  ref={(el) => {
+                    refs.current[i] = el;
+                  }}
+                  role="tab"
+                  id={`tab-${t.id}`}
+                  aria-controls={`panel-${t.id}`}
+                  aria-selected={active === t.id}
+                  tabIndex={active === t.id ? 0 : -1}
+                  onClick={() => setActive(t.id)}
+                  onKeyDown={(e) => onKey(e, i)}
+                  className={cn(
+                    "whitespace-nowrap rounded px-3.5 py-2 text-sm font-medium transition-colors",
+                    active === t.id ? "bg-lemon/12 text-lemon" : "text-muted hover:text-foreground",
+                  )}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            {TABS.map((t) => (
+              <pre
+                key={t.id}
+                role="tabpanel"
+                id={`panel-${t.id}`}
+                aria-labelledby={`tab-${t.id}`}
+                hidden={active !== t.id}
+                className="m-0 min-h-[260px] overflow-x-auto px-5 py-5 font-mono text-[13px] leading-[1.8]"
+              >
+                {t.body}
+              </pre>
+            ))}
+          </div>
+
+          <div>
+            <h3 className="font-display text-[26px]">Three modes, your call.</h3>
+            <table className="mt-5 w-full border-collapse text-sm">
+              <thead>
+                <tr className="font-mono text-[11px] uppercase tracking-[0.12em] text-faint">
+                  {["Mode", "Edits files", "Commands", "Destructive"].map((h) => (
+                    <th key={h} scope="col" className="border-b border-line py-3 pr-3 text-left font-medium">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  ["plan", "never", "asks", "never"],
+                  ["confirm", "asks, with diff", "asks", "asks"],
+                  ["auto", "yes", "yes", "asks"],
+                ].map(([mode, ...cells]) => (
+                  <tr key={mode} className="transition-colors hover:bg-white/[0.03]">
+                    <th scope="row" className="border-b border-line py-3 pr-3 text-left font-mono font-medium text-lemon">
+                      {mode}
+                    </th>
+                    {cells.map((cell, i) => (
+                      <td key={i} className="border-b border-line py-3 pr-3 text-muted">
+                        {cell}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-4 text-[13px] leading-relaxed text-faint">
+              Tests, linters and read-only git commands run in every mode. <code className="font-mono text-lemon">confirm</code> is the
+              default.
+            </p>
+          </div>
+        </div>
+      </Wrap>
+    </Section>
+  );
+}
+
+/* ------------------------------------------------------------------ providers, closing, footer */
+
+export function Providers() {
+  return (
+    <section aria-label="Supported model providers" className="border-y border-line py-8">
+      <Wrap className="flex flex-wrap items-baseline gap-x-8 gap-y-3">
+        <p className="font-mono text-xs uppercase tracking-[0.18em] text-muted">Bring your own model</p>
+        <ul className="flex flex-wrap gap-x-7 gap-y-2 font-display text-[clamp(20px,2.4vw,28px)] text-foreground/70">
+          {["Google Gemini", "Groq", "OpenRouter", "Ollama", "OpenAI-compatible"].map((p) => (
+            <li key={p} className="transition-colors hover:text-lemon">
+              {p}
+            </li>
+          ))}
+        </ul>
+      </Wrap>
+    </section>
+  );
+}
+
+export function Closing() {
+  return (
+    <section className="relative isolate overflow-hidden py-[clamp(96px,14vw,180px)]">
+      <GridPulse cell={28} className="-z-10" />
+      <Wrap>
+        <h2 className="guard max-w-[14ch] font-display text-[clamp(44px,7vw,96px)] leading-[0.95]">
+          Stop reading stack traces <Mark>alone.</Mark>
+        </h2>
+        <p data-grid-avoid className="guard mt-7 max-w-[54ch] text-[17px] leading-relaxed text-foreground/80">
+          Open source and MIT licensed. Every decision Trace makes is logged, and every design choice is documented.
+        </p>
+        <div className="mt-9 flex max-w-full flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <CopyCommand />
+          <ButtonLink href={REPO}>Star on GitHub</ButtonLink>
+        </div>
+      </Wrap>
+    </section>
+  );
+}
+
+export function Footer() {
+  const docs = [
+    ["Architecture", "ARCHITECTURE.md"],
+    ["Security", "SECURITY.md"],
+    ["Decisions", "DECISIONS.md"],
+    ["Build log", "BUILD_LOG.md"],
+  ] as const;
+  return (
+    <footer className="border-t border-line py-8">
+      <Wrap className="flex flex-wrap items-center justify-between gap-6">
+        <a href="#top" className="flex items-center gap-2 no-underline">
+          <Logo size={22} />
+          <span className="font-display text-lg">Trace</span>
+        </a>
+        <nav aria-label="Documentation" className="flex flex-wrap gap-5">
+          {docs.map(([label, file]) => (
+            <a key={file} href={`${REPO}/blob/main/docs/${file}`} className="text-sm text-muted no-underline hover:text-foreground">
+              {label}
+            </a>
+          ))}
+        </nav>
+        <p className="text-[13px] text-faint">MIT License</p>
+      </Wrap>
+    </footer>
+  );
+}

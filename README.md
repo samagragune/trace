@@ -57,10 +57,21 @@ question and it answers. Follow-ups remember the conversation. Slash commands:
 
 **Live: https://trace-beryl-two.vercel.app**
 
-The landing page lives in [`website/`](website/): static HTML/CSS/JS, no build step. It deploys to
-Vercel on every push to `main`. `vercel.json` tells Vercel to serve `website/` as-is, because
-otherwise Vercel sees `pyproject.toml` and tries to run the Python CLI as a web app. Preview locally
-with `python -m http.server -d website 8000`.
+The landing page lives in [`website/`](website/): Vite + React + TypeScript + Tailwind v4, in the
+shadcn layout (`components.json`, `src/components/ui/`, `src/lib/utils.ts`). It deploys to Vercel on
+every push to `main`. `vercel.json` builds `website/` and serves `website/dist`; without it, Vercel
+sees `pyproject.toml` and tries to run the Python CLI as a web app.
+
+```bash
+cd website
+npm ci
+npm run dev       # local dev server
+npm run build     # type-check + production build into website/dist
+```
+
+Fonts: Allerta Stencil (display), IBM Plex Sans and IBM Plex Mono, all SIL Open Font License.
+The intended display face, FH Lecturis, needs a web licence first; see `src/index.css` for the
+one-line swap.
 
 ## Execution modes
 

@@ -1,6 +1,6 @@
 # Architecture
 
-**Version:** 0.1.0 · **Implemented through:** Build 005 · **Last updated:** 2026-12-01
+**Version:** 0.1.0 · **Implemented through:** Build 006 · **Last updated:** 2026-12-02
 
 Legend: ✅ implemented · 🟡 partially implemented · 🔜 planned (phase noted) · ⚠️ known gap
 
@@ -154,7 +154,7 @@ protected-file scenario: edit denied, bypass attempt **reverted** by the write g
 | `cli.render` | `render_answer` (Markdown "Answer" panel) for `ANSWERED` |
 | `agent.builtins` / `agent.state` | `Outcome.ANSWERED` → `StopReason.ANSWERED` → COMPLETED (ADR-038) |
 | `agent.orchestrator` / `agent.prompts` | `run(..., session_context=)`; cache directories dropped from the protected set (ADR-039) |
-| `website/` | static landing page (ADR-040) |
+| `website/` | landing page: static in Build 005 (ADR-040), React + Vite + Tailwind with GridPulse from Build 006 (ADR-041/042) |
 
 **Verified:** 329 tests; live chat with Gemini (welcome screen, answer, memory-based follow-up,
 `/status`); the website rendered at 1440px and at a true 390px with no horizontal scroll.

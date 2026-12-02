@@ -1,6 +1,6 @@
 # Architecture decision records
 
-**Last updated:** 2026-12-01 (through Build 005)
+**Last updated:** 2026-12-02 (through Build 006)
 
 Format per record: **Context → Decision → Alternatives → Consequences.** Statuses: *Accepted*,
 *Superseded (by ADR-n)*, *Partially superseded*, *Proposed*. ADRs are never deleted; when a decision
@@ -54,7 +54,9 @@ Related: [ARCHITECTURE.md](ARCHITECTURE.md) (the system as built) ·
 | 037 | Chat interface: session memory as a compact summary, not a shared transcript | 1/2 | 005 | Accepted |
 | 038 | `answered` outcome for questions | 2 | 005 | Accepted |
 | 039 | Cache/dependency directories are never "protected user work" | 4 | 005 | Accepted |
-| 040 | Website: static, dependency-free, in `website/` | — | 005 | Accepted |
+| 040 | Website: static, dependency-free, in `website/` | — | 005 | Superseded by 041 |
+| 041 | Website: Vite + React + TypeScript + Tailwind v4, shadcn layout | — | 006 | Accepted |
+| 042 | Display font: openly licensed stand-in; FH Lecturis only with a web licence | — | 006 | Accepted |
 
 ADR numbers reflect the order in which records were *written*. ADRs 019–028 document decisions
 that were made during Builds 001–003 and written up retroactively on 2026-11-25. The index orders
@@ -520,7 +522,7 @@ output, VCS) from the protected set. Those directories were already excluded fro
 fingerprint; protection now agrees with it.
 
 ### ADR-040: The website is static and dependency-free, in `website/`
-*Accepted, Build 005. Origin: user request F-11.*
+*Superseded by ADR-041 (Build 006). Origin: user request F-11.*
 
 Plain HTML/CSS/JS (no framework, no build step, no npm), so it can't break the Python project and
 can be served from GitHub Pages as is. Design from Inspo with raycast.com as the core reference,
@@ -528,6 +530,35 @@ glassmorphism, and the user's palette (#FFF44F, #2E2E2E) as CSS tokens. Content 
 and number is backed by the code or BUILD_LOG. **Not done:** a deployment workflow. Adding one would
 fail CI until Pages is enabled in the repository settings, which only the owner can do (P-11).
 **Update:** deployed on Vercel instead (owner's choice). `vercel.json` overrides Vercel's Python auto-detection, which had failed with `PYTHON_ENTRYPOINT_NOT_FOUND`, and serves `website/` with no build step.
+
+
+---
+
+## Build 006: website redesign
+
+### ADR-041: Website on Vite + React + TypeScript + Tailwind v4 (shadcn layout)
+*Accepted, Build 006. Supersedes ADR-040. Origin: user request F-12.*
+
+**Context.** The user supplied `GridPulse`, a shadcn-style React + TypeScript + Tailwind component
+(`@/components/ui`, `cn()` from `@/lib/utils`), and chose migration over a vanilla-JS port.
+**Decision.** `website/` is a self-contained Vite project with its own `package.json` and lockfile;
+the Python package doesn't depend on it. shadcn conventions: `components.json`,
+`src/components/ui/` (vendored components, kept verbatim so they can be diffed against upstream),
+`src/lib/utils.ts`, and the `@` alias. Dependencies are pinned exactly.
+**Consequences.** A build step now exists (Vercel runs `npm ci` + `npm run build` inside
+`website/`). The page is client-rendered: crawlers get the `<noscript>` summary plus the meta
+description. Prerendering is a candidate if SEO matters.
+
+### ADR-042: Display font: openly licensed stand-in until FH Lecturis is licensed for the web
+*Accepted, Build 006 (user decision).*
+
+The supplied FH Lecturis file is a trial ("Test") cut, *Personal Use Only*, with 67 glyphs.
+Shipping it on a public site would breach its licence and redistribute the file; it would also
+render the apostrophe and question mark in a fallback font. **Decision:** Allerta Stencil (OFL), the
+closest openly licensed stencil grotesk in a side-by-side specimen, with IBM Plex Sans and IBM Plex
+Mono (OFL). `--font-display` lists `"FH Lecturis Web"` first, with a commented `@font-face`
+ready, so a licensed webfont replaces the stand-in with no other change. The trial file is never
+copied into the repository.
 
 
 ---
@@ -551,7 +582,9 @@ fail CI until Pages is enabled in the repository settings, which only the owner 
 | trusting the agent's own test choice for "fixed" | ADR-029 | it can verify a narrow or irrelevant subset |
 | protecting files only inside the editing tools | ADR-033 | commands can write files (proven live) |
 | one endless model conversation for the chat | ADR-037 | unbounded cost; mixes tasks; muddles undo |
-| a JS framework or build step for the website | ADR-040 | unnecessary for one static page; more to break |
+| a JS framework or build step for the website | ADR-040 | unnecessary for one static page (later reversed by ADR-041 to use the supplied React component) |
+| shipping the FH Lecturis trial file | ADR-042 | "Personal Use Only" licence; 67 glyphs, missing common punctuation |
+| porting GridPulse to vanilla JS | ADR-041 | the user chose to integrate the React component as supplied |
 
 ---
 
@@ -570,6 +603,7 @@ Spec (human_feedback_protocol): *"Maintain a record of accepted and rejected fee
 | F-7 | 2026-11-25 | "Do not co-author it in commits" | **Accepted** | process rule: commits carry no co-author or attribution trailers |
 | F-8 | 2026-11-25 | "Move onto next phase" (after Build 002) | **Accepted** | Build 003 = Phase 3, the roadmap order (Phase 4 was recommended; the user chose the next phase) |
 | F-9 | 2026-11-25 | "Update architecture and decision md files with every phase and build detail" | **Accepted** | ADRs 019–028 written retroactively; docs kept current per build since |
+| F-12 | 2026-12-02 | "The website is very much AI. Use stylised fonts (FH Lecturis). Integrate GridPulse (shadcn, Tailwind, TS). Make it live" | **Accepted, with the font substituted (user's choice)** | ADR-041, ADR-042; Build 006 |
 | F-11 | 2026-12-01 | "Upon loading the agent in the CLI the user is met with an interface and can chat; make a website (lander, usage, use cases, working); Inspo; glassmorphism; #FFF44F + #2E2E2E; raycast.com as core inspo; commit everything" | **Accepted** | ADR-037/038/040; Build 005 |
 | F-10 | 2026-11-26 | "Move on to build phase 4, update the readme and push to git; test it out; plan the phase where the agent can actually change code" | **Accepted** | Build 004 is that phase; README rewritten; live-tested on Gemini; pushed |
 
@@ -600,4 +634,5 @@ Spec (human_feedback_protocol): *"Maintain a record of accepted and rejected fee
 | P-8 | Next: Phase 5 (benchmark harness) or finish Phase 1 (keyring, `trace init`) first | Phase 5: efficiency and reliability claims now need numbers, not anecdotes | Build 004 |
 | P-9 | Sandboxing commands (filesystem outside the project, network) | Phase 6 topic; the write guard only covers the project directory | Build 004 |
 | P-10 | Store keys in the OS keyring from the setup wizard | do it with the rest of Phase 1 (adds the `keyring` dependency) | Build 005 |
+| P-12 | Acquire an FH Lecturis **web** licence from the foundry (not the befonts trial) | then add the `.woff2` and uncomment one `@font-face` in `website/src/index.css` | Build 006 |
 | P-11 | ~~Deploy the website~~ | **Resolved**: Vercel (git integration) with `vercel.json` serving `website/` statically; live at https://trace-beryl-two.vercel.app | Build 005 |

@@ -17,3 +17,7 @@ benchmarks/results/
 
 # Vercel CLI project link
 .vercel/
+
+# Website build
+website/node_modules/
+website/dist/

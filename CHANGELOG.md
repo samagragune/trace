@@ -5,6 +5,11 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+### Changed (Build 006)
+- Website rebuilt on Vite + React + TypeScript + Tailwind v4 (shadcn layout), with the `GridPulse`
+  component, stencil display type (Allerta Stencil, a stand-in for FH Lecturis) and an editorial,
+  less generic design. Vercel now builds `website/` and serves `website/dist`.
+
 ### Added (Build 005)
 - Interactive interface: `trace` opens a chat with a welcome screen, a first-run setup wizard,
   session memory for follow-ups, and `/help /mode /model /status /undo /history /verbose /clear /exit`.

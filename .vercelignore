@@ -1,5 +1,7 @@
-# Only the static site is deployed. Everything else (Python package, tests, docs,
-# virtualenv, local secrets) never leaves the machine.
+# Only the website is uploaded by CLI deploys. The Python package, tests, docs,
+# virtualenv and local secrets never leave the machine.
 /*
 !website
 !vercel.json
+website/node_modules
+website/dist
