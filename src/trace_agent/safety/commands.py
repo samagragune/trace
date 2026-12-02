@@ -169,7 +169,8 @@ def classify(argv: list[str]) -> Classification:
         return Classification(CommandRisk.NORMAL, f"{program} {sub}".strip())
 
     if program in ("python", "python3", "py", "pythonw"):
-        if lowered[:2] in (["-m", "pytest"], ["-m", "unittest"], ["-m", "mypy"], ["-m", "pyflakes"], ["-m", "flake8"]):
+        if lowered[:2] in (["-m", "pytest"], ["-m", "unittest"], ["-m", "mypy"], ["-m", "pyflakes"], ["-m", "flake8"],
+                           ["-m", "py_compile"]):
             return Classification(CommandRisk.SAFE, f"python -m {lowered[1]}")
         if lowered[:1] and lowered[0] in SAFE_VERSION_FLAGS:
             return Classification(CommandRisk.SAFE, "version check")

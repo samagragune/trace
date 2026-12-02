@@ -1,6 +1,6 @@
 # Architecture decision records
 
-**Last updated:** 2026-12-02 (through Build 006)
+**Last updated:** 2026-12-02 (through Build 007)
 
 Format per record: **Context → Decision → Alternatives → Consequences.** Statuses: *Accepted*,
 *Superseded (by ADR-n)*, *Partially superseded*, *Proposed*. ADRs are never deleted; when a decision
@@ -57,6 +57,10 @@ Related: [ARCHITECTURE.md](ARCHITECTURE.md) (the system as built) ·
 | 040 | Website: static, dependency-free, in `website/` | — | 005 | Superseded by 041 |
 | 041 | Website: Vite + React + TypeScript + Tailwind v4, shadcn layout | — | 006 | Accepted |
 | 042 | Display font: openly licensed stand-in; FH Lecturis only with a web licence | — | 006 | Accepted |
+| 043 | Findings graded by evidence; only PROVEN ones are fixed automatically | 7 | 007 | Accepted (user decision) |
+| 044 | Deterministic detectors first; model review is SUSPECTED and validated against the code | 7 | 007 | Accepted |
+| 045 | Per-finding verification, pre-check, re-scan for regressions, protected failing test | 7 | 007 | Accepted |
+| 046 | Regression tests: allowed with approval, kept as guards; scanner never edits itself | 7 | 007 | Accepted (user decision) |
 
 ADR numbers reflect the order in which records were *written*. ADRs 019–028 document decisions
 that were made during Builds 001–003 and written up retroactively on 2026-11-25. The index orders
@@ -563,6 +567,51 @@ copied into the repository.
 
 ---
 
+## Build 007: proactive bug finding
+
+### ADR-043: Findings are graded by evidence; only PROVEN ones are fixed automatically
+*Accepted, Build 007 (user decision, F-14).*
+
+The classic failure of AI bug-finders is "fixing" code that wasn't broken. Every finding is graded:
+**PROVEN** (a failing test, an analyser error, a syntax error: reproducible right now), **STRONG**
+(a traceback in a log, mapped onto project code) and **SUSPECTED** (a model reviewer's opinion).
+`trace scan` fixes PROVEN findings automatically. STRONG and SUSPECTED ones are only fixed on
+request (`--fix-id`), and then only after the agent reproduces them with a failing test.
+
+### ADR-044: Deterministic detectors first; model review is SUSPECTED and validated
+*Accepted, Build 007.*
+
+Tests, a syntax check and analysers produce facts at no model cost, so they run first and use only
+what the project already has (no imposed toolchain). The model review sees a bounded, redacted set
+of risky files, must answer in strict JSON, and every reported file and line is checked against
+the real code (hallucinated locations are dropped; invalid JSON means no findings, never a guess).
+**Rejected:** the model as the primary detector (unmeasurable precision, cost) and running
+analysers the project doesn't configure (style noise posing as bugs).
+
+### ADR-045: Per-finding verification, pre-check, re-scan for regressions, protected failing test
+*Accepted, Build 007.*
+
+Fixing one of several failing tests can't make the whole suite pass, so each fix is verified with
+its finding's own reproduce command (the test node or the analyser on that file). Before each fix,
+that command is re-run, and findings an earlier fix already solved are skipped (one root cause
+often fails several tests; seen live). After the fixes, the scan re-runs every detector (without
+review) and reports **regressions**: tests or proven problems that didn't fail before. The failing
+test's file is in the task's protected set, so changing it needs explicit approval: no "fixing" by
+weakening the test. A verified fix of a logged error counts as resolved, because logs keep old
+tracebacks.
+
+### ADR-046: Regression tests allowed with approval; the scanner never edits by itself
+*Accepted, Build 007 (user decision, F-14).*
+
+To fix a STRONG or SUSPECTED finding, the agent may create `test_trace_regression_<topic>` files
+(WRITE: approved with a diff in confirm mode), and they stay as regression guards. The `scan`
+package only discovers and compares. Fixing goes through an injected callable that runs one
+ordinary Trace task per finding, so there is exactly one code-changing path, with its backups,
+approvals, verification and undo.
+
+
+---
+
 ## Rejected alternatives (summary)
 
 | Alternative | Rejected in | Reason |
@@ -585,6 +634,9 @@ copied into the repository.
 | a JS framework or build step for the website | ADR-040 | unnecessary for one static page (later reversed by ADR-041 to use the supplied React component) |
 | shipping the FH Lecturis trial file | ADR-042 | "Personal Use Only" licence; 67 glyphs, missing common punctuation |
 | porting GridPulse to vanilla JS | ADR-041 | the user chose to integrate the React component as supplied |
+| auto-fixing model-suspected bugs | ADR-043 | unproven; "fixing" correct code is the classic AI-debugger failure |
+| the model as the primary bug detector | ADR-044 | unmeasurable precision and cost; deterministic tools first |
+| verifying scan fixes with the whole suite | ADR-045 | impossible while other unrelated tests still fail |
 
 ---
 
@@ -603,6 +655,8 @@ Spec (human_feedback_protocol): *"Maintain a record of accepted and rejected fee
 | F-7 | 2026-11-25 | "Do not co-author it in commits" | **Accepted** | process rule: commits carry no co-author or attribution trailers |
 | F-8 | 2026-11-25 | "Move onto next phase" (after Build 002) | **Accepted** | Build 003 = Phase 3, the roadmap order (Phase 4 was recommended; the user chose the next phase) |
 | F-9 | 2026-11-25 | "Update architecture and decision md files with every phase and build detail" | **Accepted** | ADRs 019–028 written retroactively; docs kept current per build since |
+| F-14 | 2026-12-02 | "Next phase: Trace doesn't need to be asked; it finds bugs and fixes them" (proven fixed automatically; regression tests with approval) | **Accepted** | Build 007; ADR-043..046 |
+| F-13 | 2026-12-02 | "Darker, near-black background; smaller fonts; the title is so AI, do something better" | **Accepted** | Build 006 follow-up: #0A0A0A ground, smaller type, "From stack trace to passing tests." |
 | F-12 | 2026-12-02 | "The website is very much AI. Use stylised fonts (FH Lecturis). Integrate GridPulse (shadcn, Tailwind, TS). Make it live" | **Accepted, with the font substituted (user's choice)** | ADR-041, ADR-042; Build 006 |
 | F-11 | 2026-12-01 | "Upon loading the agent in the CLI the user is met with an interface and can chat; make a website (lander, usage, use cases, working); Inspo; glassmorphism; #FFF44F + #2E2E2E; raycast.com as core inspo; commit everything" | **Accepted** | ADR-037/038/040; Build 005 |
 | F-10 | 2026-11-26 | "Move on to build phase 4, update the readme and push to git; test it out; plan the phase where the agent can actually change code" | **Accepted** | Build 004 is that phase; README rewritten; live-tested on Gemini; pushed |

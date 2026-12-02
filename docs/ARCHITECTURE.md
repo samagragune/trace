@@ -1,6 +1,6 @@
 # Architecture
 
-**Version:** 0.1.0 · **Implemented through:** Build 006 · **Last updated:** 2026-12-02
+**Version:** 0.1.0 · **Implemented through:** Build 007 · **Last updated:** 2026-12-02
 
 Legend: ✅ implemented · 🟡 partially implemented · 🔜 planned (phase noted) · ⚠️ known gap
 
@@ -158,6 +158,20 @@ protected-file scenario: edit denied, bypass attempt **reverted** by the write g
 
 **Verified:** 329 tests; live chat with Gemini (welcome screen, answer, memory-based follow-up,
 `/status`); the website rendered at 1440px and at a true 390px with no horizontal scroll.
+
+### Build 007: proactive bug finding (2026-12-02)
+
+| Module | Added |
+|---|---|
+| `scan.findings` | `Finding` (PROVEN / STRONG / SUSPECTED), ranking, task instructions per grade (ADR-043) |
+| `scan.detectors` | tests, Python syntax (in-process), ruff, mypy, tsc, go vet, cargo check, logs: deterministic and read-only (ADR-044) |
+| `scan.review` | model review, bounded and redacted, validated against the real code, SUSPECTED only (ADR-044) |
+| `scan.scanner` | detect → select → pre-check → fix (injected) → re-scan → resolved / open / re-check / regressions (ADR-045) |
+| `agent.orchestrator` | `protected_extra`: the failing test needs approval to change (ADR-045) |
+| `cli.scan_view` / `cli.app` / `cli.chat` | `trace scan`, `/scan`, findings table, scan summary |
+
+Dependency direction is unchanged: `scan` imports `context`, `tools.process`, `safety`, `providers`
+and `agent.state`, never `cli`. The CLI composes it with `session.run_task` (ADR-046).
 
 ---
 

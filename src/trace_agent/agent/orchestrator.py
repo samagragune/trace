@@ -84,6 +84,9 @@ class OrchestratorSettings:
     max_context_chars: int = 160_000  # conversation budget before old tool outputs are elided
     keep_recent_tool_outputs: int = 6
     scrub_env: frozenset[str] | None = None  # env vars hidden from child processes (default: provider keys)
+    # Extra files that need explicit approval to change, e.g. the failing test a scan fix targets,
+    # so a "fix" can't be achieved by weakening the test (Build 007).
+    protected_extra: frozenset[str] = frozenset()
 
 
 class Orchestrator:
@@ -136,7 +139,7 @@ class Orchestrator:
             timeout_seconds=self.settings.tool_timeout_seconds,
             max_output_chars=self.settings.max_output_chars,
             checkpoints=checkpoints,
-            protected_paths=protected or frozenset(),
+            protected_paths=(protected or frozenset()) | self.settings.protected_extra,
             test_command=self.settings.test_command or detected_test_command,
             scrub_env=self.settings.scrub_env if self.settings.scrub_env is not None else _default_scrub_env(),
         )

@@ -5,7 +5,7 @@
 Trace is an open-source debugging agent that runs on your machine. It uses the model provider you
 choose with your own key (BYOK). There is no Trace account and no Trace server.
 
-**Status: v0.1.0, Phase 4 (code editing and execution).** Trace investigates a bug, edits your
+**Status: v0.1.0, Build 007 (finds bugs on its own).** Trace investigates a bug, edits your
 code, runs your tests, and only reports "fixed" after **it has re-run your tests itself** and they
 pass. Every file it changes is backed up and can be restored with `trace undo`. Details and test
 results: [docs/BUILD_LOG.md](docs/BUILD_LOG.md).
@@ -36,6 +36,28 @@ Step 8  Trace is verifying independently: python -m pytest      tests passed
 Status: completed (verified_fix) ... Undo all changes: trace undo df16d42a
 ```
 
+## Let Trace find the bugs: `trace scan`
+
+You don't have to know what's broken. `trace scan` looks for itself:
+
+```bash
+trace scan                    # find bugs; fix the PROVEN ones automatically (your mode's approvals apply)
+trace scan --report-only      # just the findings table
+trace scan --fix-id 35cdd1    # also fix a specific logged or suspected finding
+```
+
+| Source | Evidence | Fixed |
+|---|---|---|
+| your test suite (failing tests) | **proven** | automatically, verified by that test |
+| syntax check + analysers your project already uses (ruff bug rules, mypy, tsc, go vet, cargo check) | **proven** | automatically, verified by the analyser |
+| recent tracebacks in log files, mapped to your code | **strong** | on request, after Trace reproduces it with a new failing test |
+| a model review of recently changed files (validated against the real code) | **suspected** | on request, only after Trace writes a failing test that proves it |
+
+Rules: Trace never edits the failing test to make it pass (that file needs your approval). It
+re-checks each finding before spending a fix on it. After fixing, it re-scans and reports anything
+resolved, still open, or **newly broken** (regressions). Every fix is a normal task with backups and
+`trace undo`. In the chat: `/scan` or `/scan report`.
+
 ## The chat
 
 Running `trace` in a project opens an interactive chat: a welcome screen showing the detected
@@ -48,6 +70,7 @@ question and it answers. Follow-ups remember the conversation. Slash commands:
 | `/model [profile]` | list provider profiles or switch for this session |
 | `/status` | project, model, mode, key and memory |
 | `/undo [task]` | restore files changed by a task (default: the last one) |
+| `/scan [report]` | find bugs on your own; fixes proven ones unless `report` |
 | `/history` | recent tasks |
 | `/verbose` | show model text, tool output and diffs |
 | `/clear` | start a fresh conversation |

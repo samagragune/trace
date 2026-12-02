@@ -39,6 +39,7 @@ class RunOptions:
     max_iterations: int | None = None
     verbose: bool = False
     test_command: str | None = None
+    protect: frozenset[str] = frozenset()  # files needing explicit approval to change (scan fixes)
 
 
 def build_provider(
@@ -49,6 +50,15 @@ def build_provider(
     factory: ProviderFactory = DEFAULT_FACTORY,
 ) -> ModelProvider:
     return factory.create(resolve_provider_settings(config, store, profile_name=profile))
+
+
+def scrub_vars(config: TraceConfig) -> frozenset[str]:
+    """Trace's own provider key variables: hidden from every command the agent or a scan runs."""
+    scrub = {spec.api_key_env for spec in DEFAULT_PROVIDERS if spec.api_key_env}
+    for profile in config.profiles.values():
+        if profile.effective_api_key_env:
+            scrub.add(profile.effective_api_key_env)
+    return frozenset(scrub)
 
 
 def run_task(
@@ -75,12 +85,6 @@ def run_task(
     history.prune(config.storage.history_retention_days)
     sink = RedactingSink(CompositeSink([ConsoleEventPrinter(console, verbose=options.verbose), history]), redactor)
 
-    # Hide Trace's own provider keys from every command the agent runs.
-    scrub = {spec.api_key_env for spec in DEFAULT_PROVIDERS if spec.api_key_env}
-    for profile in config.profiles.values():
-        if profile.effective_api_key_env:
-            scrub.add(profile.effective_api_key_env)
-
     orchestrator = Orchestrator(
         provider,
         default_registry(),
@@ -92,7 +96,8 @@ def run_task(
             checkpoint_dir=paths.checkpoint_dir,
             test_command=options.test_command or agent_cfg.test_command,
             max_fix_attempts=agent_cfg.max_retry_attempts,
-            scrub_env=frozenset(scrub),
+            scrub_env=scrub_vars(config),
+            protected_extra=options.protect,
         ),
         sink=sink,
         approver=approver,

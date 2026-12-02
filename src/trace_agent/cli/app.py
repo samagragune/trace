@@ -162,6 +162,48 @@ def run(
         raise typer.Exit(code=2)
 
 
+# --------------------------------------------------------------------------- scan
+
+
+@app.command()
+def scan(
+    project: Annotated[
+        Path, typer.Option("--project", "-C", help="Project directory.", exists=True, file_okay=False)
+    ] = Path("."),
+    fix: Annotated[
+        bool, typer.Option("--fix/--report-only", help="Fix proven findings automatically (default), or only report.")
+    ] = True,
+    fix_id: Annotated[
+        list[str] | None, typer.Option("--fix-id", help="Also fix this finding (e.g. a suspected one). Repeatable.")
+    ] = None,
+    max_fixes: Annotated[int, typer.Option(min=1, max=50, help="Most findings to fix in one scan.")] = 5,
+    review: Annotated[bool, typer.Option("--review/--no-review", help="Ask the model to review risky files.")] = True,
+    mode: Annotated[ExecutionMode | None, typer.Option(help="Override the execution mode for the fixes.")] = None,
+    profile: Annotated[str | None, typer.Option(help="Use this provider profile.")] = None,
+    verbose: Annotated[bool, typer.Option("--verbose", "-v", help="Show model text, tool output and diffs.")] = False,
+) -> None:
+    """Find bugs without being told: run tests, checks, logs and a model review; fix proven ones."""
+    from trace_agent.cli.scan_view import execute_scan
+
+    config = _load(_store())
+    try:
+        summary = execute_scan(
+            console, config, project, approver_factory=_approver_factory, mode=mode, profile=profile, fix=fix,
+            fix_ids=fix_id, max_fixes=max_fixes, use_review=review, verbose=verbose,
+        )
+    except TraceError as exc:
+        raise _fail(str(exc)) from None
+    proven_open = [f for f in summary.remaining if f.evidence.value == "proven"]
+    if proven_open or summary.regressions:
+        raise typer.Exit(code=2)
+
+
+def _approver_factory():
+    from trace_agent.cli.render import TerminalApprover
+
+    return TerminalApprover(console) if sys.stdin.isatty() else DenyAllApprover()
+
+
 # --------------------------------------------------------------------------- undo
 
 

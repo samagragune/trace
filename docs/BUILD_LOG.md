@@ -364,3 +364,64 @@ headline "Describe what's broken. Trace fixes it." read as generic AI copy.
   its verification promise. The subline describes the actual loop (reproduce, locate, smallest
   fix, rerun tests). Title and meta description were updated to match.
 - Checked at 1440px and at a true 390px: no horizontal scroll.
+
+---
+
+## Build 007: proactive bug finding, `trace scan` (2026-12-02)
+
+**Objective (F-14).** Trace finds bugs without being told what's broken, and fixes them.
+
+**User decisions.** Proven findings are fixed automatically (all approvals, backups, verification
+and undo still apply); suspected findings are listed for the user. Trace may add regression test
+files, with approval under the mode's policy.
+
+**Delivered (`src/trace_agent/scan/`).**
+- `findings.py`: `Finding` graded **PROVEN / STRONG / SUSPECTED**, with source, severity, location, a
+  reproduce command (which is also the fix's verification) and protected files; ranking (evidence,
+  then severity, then recently changed code); a stable short id; task instructions per grade.
+- `detectors.py` (deterministic, read-only): the test suite (pytest node-level parsing, plus go,
+  cargo, jest and a generic fallback); an in-process Python syntax check (no tools, nothing written);
+  ruff bug rules (E9, F63, F7, F82) if installed; mypy only if configured; tsc if installed locally;
+  go vet; cargo check; tracebacks from log files modified in the last 14 days. Skipped detectors
+  say why.
+- `review.py`: model review of up to 6 recently changed or nearby source files (no tests, no
+  sensitive or empty files, redacted, 40k-char budget). Strict JSON; **every finding is validated
+  against the real file and line**, and hallucinated locations are dropped. At most 5, always
+  SUSPECTED.
+- `scanner.py`: detect → select (proven automatically + `--fix-id`) → **pre-check** (skip findings an
+  earlier fix already solved) → fix through an injected task runner → **re-scan without review** →
+  resolved / open / needs re-check / **regressions** (tests or proven problems that weren't failing
+  before).
+- Orchestrator `protected_extra`: the failing test's file needs explicit approval to change, so a
+  "fix" can't weaken the test. `python -m py_compile` is classified SAFE.
+- CLI: `trace scan [--report-only] [--fix-id ID] [--max-fixes N] [--no-review] [--mode]`, with exit
+  code 2 when proven problems or regressions remain; chat `/scan [report]`, remembered in session
+  memory.
+
+**Tests.** 356 passed, 1 skipped. 27 new scan tests use real pytest runs on fixtures, real
+tool-output formats, a scripted reviewer (hallucinated files and lines dropped, non-JSON assumed
+empty, secrets redacted), the pre-check, regression detection (a "fix" that breaks a previously
+passing test), report-only, the protected failing test, and the CLI.
+
+**Live verification (Gemini 3.5 Flash-Lite, fixture with 2 planted bugs + 1 logged crash; the only
+input was `trace scan`).**
+1. Scan 1 (38s): 3 failing tests (proven), the logged `ZeroDivisionError` mapped to
+   `shop/stats.py:3` (strong), 2 suspected findings. The reviewer independently located both real
+   bugs. One agent task fixed both root causes, with independent verification; the other two
+   findings were **skipped by the pre-check** (already passing); the re-scan found **0
+   regressions**.
+2. Scan 2 (31s, `--fix-id` on the logged crash): the agent **wrote a regression test, ran it and
+   saw it fail**, added a 2-line guard, and all 4 tests passed, plus the independent full-suite run.
+   The reviewer also surfaced an unplanted bug (`best_customer({})` raises `ValueError`), correctly
+   left as suspected.
+
+**Found live and fixed.** (1) Suspected findings in files a fix changed were reported as "still
+open"; they are now "needs re-check". (2) An empty `__init__.py` used up a review slot; empty files
+are now skipped. (3) A verified fix of a logged error stayed "open" because logs keep the old
+traceback; it now counts as resolved. (4) Logged errors had no reproduce command, so they now get
+the same reproduce-with-a-test-first instructions as suspected findings.
+
+**Known limitations.** Review precision is unmeasured (it needs the Phase 5 benchmark). Analysers
+are only used when the project already has them. Verification for TS, Go and Rust analyser findings
+runs project-wide. Suspected findings aren't re-reviewed in the same scan (cost); run `trace scan`
+again. A scan with several fixes can use about 50k tokens per fix on Flash-Lite.

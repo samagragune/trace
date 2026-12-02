@@ -5,6 +5,17 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+### Added (Build 007)
+- `trace scan` and `/scan`: finds bugs without being told (failing tests, syntax, analysers the
+  project uses, logged tracebacks, validated model review), fixes PROVEN findings automatically,
+  reproduces STRONG and SUSPECTED ones with a failing test before fixing them on request, then
+  re-scans and reports regressions.
+- The failing test is protected during its fix (changing it needs approval).
+
+### Changed (website)
+- Near-black ground with charcoal surfaces, smaller type, and a new headline: "From stack trace to
+  passing tests."
+
 ### Changed (Build 006)
 - Website rebuilt on Vite + React + TypeScript + Tailwind v4 (shadcn layout), with the `GridPulse`
   component, stencil display type (Allerta Stencil, a stand-in for FH Lecturis) and an editorial,

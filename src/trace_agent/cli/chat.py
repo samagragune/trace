@@ -58,6 +58,7 @@ HELP_ROWS = (
     ("/model [profile]", "list provider profiles, or switch to one for this session"),
     ("/status", "project, provider, model, mode and key status"),
     ("/undo [task]", "restore files changed by a task (default: the last one)"),
+    ("/scan [report]", "find bugs on your own (tests, checks, logs, review); fixes proven ones unless 'report'"),
     ("/history", "recent tasks"),
     ("/verbose", "toggle showing model text, tool output and diffs"),
     ("/clear", "forget earlier turns (start a fresh conversation)"),
@@ -132,6 +133,7 @@ class ChatSession:
         self.profile: str | None = None  # session override; None = active profile
         self.verbose = False
         self.config = TraceConfig()
+        self.scan_provider = None  # tests inject a scripted model here; None = build from config
 
     # ------------------------------------------------------------------ entry point
 
@@ -353,6 +355,8 @@ class ChatSession:
             c.print(f"memory:  {len(self.memory.turns)} earlier turn(s) in this session")
         elif name == "/undo":
             self._delegate("undo", task_id=args[0] if args else (self.memory.turns[-1].task_id[:8] if self.memory.turns else None), force=False)
+        elif name == "/scan":
+            self._scan(report_only=bool(args) and args[0].lower() in ("report", "--report-only"))
         elif name == "/history":
             self._delegate("history_list", ctx=_NoSubcommand(), limit=10)
         elif name == "/verbose":
@@ -364,6 +368,28 @@ class ChatSession:
         else:
             c.print(f"[yellow]Unknown command {escape(name)}.[/yellow] Type /help.")
         return True
+
+    def _scan(self, report_only: bool) -> None:
+        from trace_agent.cli.scan_view import execute_scan
+
+        try:
+            summary = execute_scan(
+                self.console, self.config, self.project_root, approver_factory=self.approver_factory,
+                mode=self.mode, profile=self.profile, fix=not report_only, verbose=self.verbose,
+                provider=self.scan_provider,
+            )
+        except TraceError as exc:
+            self.console.print(f"[red]Error:[/red] {escape(str(exc))}", soft_wrap=True)
+            return
+        # Remember the scan in the conversation, so "why did you change X?" works afterwards.
+        fixed = [o.finding.title for o in summary.fixes if o.verified]
+        open_ = [f"{f.id} {f.title}" for f in summary.remaining][:8]
+        self.memory.turns.append(Turn(
+            request="/scan" + (" report" if report_only else ""),
+            outcome="scan",
+            summary=f"Fixed and verified: {fixed or 'none'}. Still open: {open_ or 'none'}.",
+            changed_files=[c["path"] for o in summary.fixes if o.task for c in o.task.changed_files],
+        ))
 
     def _delegate(self, command: str, **kwargs: object) -> None:
         """Reuse the CLI's own command implementations (so behaviour is identical)."""
