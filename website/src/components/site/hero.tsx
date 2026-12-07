@@ -20,8 +20,8 @@ export function Hero() {
           </span>
         </h1>
         <p data-grid-avoid className="guard mt-7 max-w-[56ch] text-[clamp(15px,1.2vw,17px)] leading-relaxed text-foreground/80">
-          A debugging agent for your terminal. It reproduces the failure, finds the line that causes it, makes the
-          smallest fix, and reruns your test suite before calling anything done. Runs on your machine, with your own
+          A standalone debugging agent for your terminal. It investigates the failure, diagnoses the root cause, makes
+          the smallest fix, and reruns your test suite before calling anything done. Runs locally, with your own
           model key.
         </p>
         <div className="mt-9 flex max-w-full flex-col gap-3 sm:flex-row sm:flex-wrap">

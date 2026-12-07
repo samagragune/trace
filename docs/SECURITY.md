@@ -79,6 +79,16 @@ both enforce the project boundary.
 - **Verification can't be faked (ADR-029).** "Fixed" requires Trace's own passing test run after the
   last change.
 
+## Running Trace under an evaluation harness (Build 008)
+
+The evaluation harness (trace-bench, a separate project) relies on these existing properties:
+without a TTY every approval is a denial, recorded in history; `TRACE_HOME` keeps configuration,
+history and checkpoints per run; a profile's `base_url` can point at a credential broker so the real
+API key never enters Trace's process. What Trace does **not** provide is a sandbox: its file tools
+run in its own process and the commands it runs run as the invoking user. Untrusted repositories
+must therefore run with Trace itself inside a container or VM (see `BENCHMARK_PROPOSAL.md`,
+section 2), never with only the commands containerised.
+
 ## Planned 🔜
 
 | Control | Phase |

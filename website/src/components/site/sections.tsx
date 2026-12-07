@@ -9,21 +9,23 @@ import { ButtonLink, CopyCommand, Mark, REPO, Section, SectionHead, Wrap } from 
 /* ------------------------------------------------------------------ how it works */
 
 const LOOP = [
-  ["Observe", "Before the first model call, Trace detects your languages, test command and git state, parses any stack trace you pasted, and pulls up the code at the failing lines.", "get_project_info · parse_stack_trace"],
-  ["Reason", "The model reads code, searches, inspects logs and git history, and records hypotheses, marking each one supported or rejected with file:line evidence.", "read_file · search_code · record_hypothesis"],
-  ["Act", "Edits are exact, small and backed up first. Every action is checked against your mode; anything risky shows you the diff and waits for a yes.", "edit_file · apply_patch · run_command"],
-  ["Verify", "The model's word isn't enough. Trace accepts “fixed” only after a code change followed by a passing test run, and runs your test command itself to be sure.", "run_tests · independent verification"],
+  ["Investigate", "Before the first model call, Trace detects your languages, test command and git state, parses any stack trace you pasted, and pulls up the failing lines. Then it reads, searches and checks logs and history.", "get_project_info · search_code · inspect_logs"],
+  ["Diagnose", "Hypotheses are written down and marked supported or rejected with file:line evidence, so the root cause is stated, not guessed.", "record_hypothesis · read_file"],
+  ["Modify", "Edits are exact, small and backed up first. Every action is checked against your mode; anything risky shows you the diff and waits for a yes.", "edit_file · apply_patch"],
+  ["Test", "Trace runs your tests itself: no shell, time-limited, and with your model keys removed from the environment.", "run_tests · run_command"],
+  ["Verify", "The model's word isn't enough. “Fixed” is accepted only after a code change followed by a passing test run that Trace observed. One command undoes it all.", "independent verification · trace undo"],
 ] as const;
 
 export function How() {
   return (
     <Section id="how">
       <Wrap>
-        <SectionHead index="02" label="How it works" title={<>Observe. Reason. Act. <Mark>Verify.</Mark></>}>
-          The model decides what to do next. Trace decides what it&rsquo;s allowed to do, runs it, and reports exactly what
-          happened. There&rsquo;s no scripted sequence: every step depends on the last result.
+        <SectionHead index="02" label="How it works" title={<>Investigate. Diagnose. Fix. <Mark>Verify.</Mark></>}>
+          Everything runs on your machine, in your terminal. The model decides what to do next; Trace decides what
+          it&rsquo;s allowed to do, runs it, and reports exactly what happened. There&rsquo;s no scripted sequence: every
+          step depends on the last result.
         </SectionHead>
-        <ol className="grid border-t border-line md:ml-[260px] md:grid-cols-2 xl:grid-cols-4">
+        <ol className="grid border-t border-line md:ml-[260px] md:grid-cols-2 xl:grid-cols-5">
           {LOOP.map(([title, text, tools], i) => (
             <li
               key={title}

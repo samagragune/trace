@@ -36,7 +36,7 @@ storage can change without changing the loop.
 | 2 | Agent brain and recursive loop | ✅ complete (read-only tools, ADR-013) | 002 | `18c4240` |
 | 3 | Project understanding and investigation | ✅ complete | 003 | `af0f4aa` |
 | 4 | Code editing and execution | ✅ complete | 004 | pushed 2026-11-26 (see `git log`) |
-| 5 | Benchmark infrastructure | 🔜 | — | — |
+| 5 | Benchmark infrastructure | ↗ moved out of Trace: offline evaluation lives in the separate trace-bench repository (ADR-047) | 008 | see `git log` |
 | 6 | Hardening and public release | 🔜 | — | — |
 
 Builds 001 and 002 were committed together as the repository's initial commit. Remote:
@@ -116,7 +116,7 @@ reasoning inspectable.
 traceback with Windows paths (the model never needed to open the crashing file). **Measured
 honestly:** the first cut regressed to 30.9k tokens; after fixes, 12.1k–26.0k (high variance from
 the model's batching behaviour). There is no reliable improvement on a 5-file fixture yet; the
-Phase 5 benchmark is needed to settle it.
+offline evaluation (trace-bench, ADR-047) is needed to settle it.
 
 ### Build 004: Phase 4, code editing and execution (2026-11-26)
 
@@ -173,6 +173,24 @@ protected-file scenario: edit denied, bypass attempt **reverted** by the write g
 Dependency direction is unchanged: `scan` imports `context`, `tools.process`, `safety`, `providers`
 and `agent.state`, never `cli`. The CLI composes it with `session.run_task` (ADR-046).
 
+### Build 008: evaluation moved out of Trace (2026-12-07)
+
+No runtime module changed. The empty `benchmark/` package and `benchmarks/` directory were
+removed; `tests/unit/test_standalone_product.py` guards against benchmark or scoring code and
+commands. Offline evaluation is the separate **trace-bench** project (ADR-047), which treats Trace as
+a black box and relies only on surfaces users already have:
+
+```
+trace-bench (separate repo, never imports trace_agent)
+  ├─ writes $TRACE_HOME/config.toml (profile with base_url -> credential broker)
+  ├─ runs   python -m trace_agent run "<issue>" -C <workspace> --mode <m>   (stdin closed)
+  ├─ reads  $TRACE_HOME/history.db read-only after exit (tasks, events)
+  └─ judges the exported patch on a clean copy with hidden tests
+```
+
+The M0 audit (BENCHMARK_PROPOSAL.md, section 1) verified the non-TTY, denial-recording, isolation,
+history and token behaviours these surfaces promise.
+
 ---
 
 ## 4. Package layout (current)
@@ -217,7 +235,6 @@ src/trace_agent/
   observability/  events.py, sinks.py
   cli/            app.py (commands), session.py (composition root), render.py (terminal UI),
                   chat.py (interactive interface: welcome, setup wizard, chat, slash commands)   [B005]
-  benchmark/      🔜 Phase 5 (empty on purpose)
 ```
 
 Size (lines of Python): agent 1,038 · providers 900 · context 860 · tools 727 · storage 704 ·
@@ -463,10 +480,10 @@ recorded in BUILD_LOG (not in CI: they need a key and cost quota).
 | Files changed by *commands* aren't undoable | reported, but `trace undo` can't restore them | snapshot candidate files, or rely on git |
 | Write guard fingerprints by size + mtime | a same-size, same-mtime rewrite of a non-guarded file goes unnoticed | hash-based check for small projects |
 | No sandbox for commands | they can touch files outside the project or the network | P-9 / Phase 6 |
-| Token cost with 15 tools (41k–57k per task) | cost and latency | Phase 5 measurement; tool subsets per phase of a task |
+| Token cost with 15 tools (41k–57k per task) | cost and latency | offline measurement in trace-bench; tool subsets per phase of a task |
 | Interactive approvals not yet exercised by a human | UX unknowns | manual test in a real terminal |
 | History row written only at task end | a hard crash leaves events but no task row | write the row at start, update at end |
 | Message-level Gemini thought signatures not preserved | possible degradation on text-only Gemini 3 turns | carry `provider_specific_fields` on `Message` |
-| Efficiency variance (4–8 steps for one task) | unpredictable cost | Phase 5 benchmark to measure; prompt/brain tuning |
+| Efficiency variance (4–8 steps for one task) | unpredictable cost | measure offline in trace-bench (ADR-047); prompt/brain tuning |
 | Keyring, `trace init`, set-key deferred | keys only via environment variables | finish Phase 1 (ADR-014) |
 | Lexical (not semantic) context selection | may miss relevant code in large repos | revisit with benchmark evidence (ADR-015) |

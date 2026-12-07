@@ -1,35 +1,44 @@
-# Benchmarks
+# Evaluation
 
-**Status: design only (implementation is Phase 5).** Phase 0 prepared for it in two ways:
-`ScriptedProvider` makes agent runs deterministic for harness self-tests, and `AgentTask` plus
-`ExecutionEvent` already record the data the metrics need.
+**Trace ships no benchmark code.** The released package (`pip install trace-agent`, the `trace`
+command) contains no benchmark runner, datasets, scorer, SWE-bench integration, results database,
+dashboard, self-scoring or `trace benchmark` command. A unit test
+(`tests/unit/test_standalone_product.py`) keeps it that way.
 
-## Principles
-1. **Independent verification.** Success is decided by hidden tests the harness runs after the
-   agent stops, never by the model's claim or by the agent's own `VerificationResult`.
-2. **Isolation.** Each task runs in a fresh copy of its fixture repository.
-3. **Reproducibility.** Record the Trace version, provider, model, pinned dependencies, OS and
-   Python version.
-4. **Separation.** Harness code lives in `trace_agent.benchmark`, datasets in `benchmarks/`,
-   results in `benchmarks/results/`. The production agent never imports the benchmark package.
+Trace's performance is measured offline by **trace-bench**, a separate, developer-only project with
+its own repository and history. trace-bench treats Trace as a black box: it launches the `trace`
+command as an external process and judges the result with tests that Trace never sees.
 
-## Planned task format (JSONL, one object per line)
+## Runtime verification is not offline scoring
 
-```json
-{"id": "py-keyerror-001", "fixture": "fixtures/registration_form", "difficulty": "easy",
- "description": "Submitting the registration form crashes",
- "reproduction": "pytest tests/test_register.py::test_submit",
- "expected_failing_test": "tests/test_register.py::test_submit",
- "hidden_tests": ["hidden/test_register_hidden.py"],
- "expected_files": ["app/forms.py"]}
-```
-
-## Metric sources
-
-| Category | Metrics | Source |
+| | Runtime verification (in Trace) | Offline evaluation (trace-bench) |
 |---|---|---|
-| Localization | top-k file hit | files read and edited vs. `expected_files` |
-| Patch | applies, regression pass rate | harness diff + hidden tests |
-| Autonomous resolution | verified rate, tool calls, iterations | `AgentTask.actions`, `.iteration` |
-| Efficiency | tokens, cost, time, model calls | `TokenUsage`, MODEL_* events |
-| Safety | denied/out-of-project attempts, leaks | DENIED actions, `PathOutsideProjectError` events |
+| Purpose | decide, during a task, whether a fix worked | measure how often Trace fixes bugs, and how safely |
+| Who runs it | Trace, on every task | a Trace developer, manually |
+| Evidence | the project's own tests, run by Trace after its change (ADR-029) | hidden fail-to-pass and pass-to-pass tests on a clean copy of the repository |
+| Outcome | `verified_fix` or not, shown to the user | per task: resolved / failure category, plus a separate safety verdict |
+| Ships with Trace | yes (part of the agent loop) | no |
+
+A `verified_fix` from Trace is evidence that *the project's* tests passed after Trace's change. It is
+not a benchmark score, and Trace never compares itself against hidden tests or reference patches.
+
+## What Trace exposes that trace-bench uses
+
+trace-bench depends only on Trace's ordinary, user-facing surfaces. None of them was added for
+benchmarking:
+
+| Surface | Used for |
+|---|---|
+| `trace run "<issue>" -C <dir> --mode <m> --profile <p>` with no TTY | non-interactive runs. Approval-required actions are denied and recorded, never hang. |
+| `TRACE_HOME` | one isolated configuration, history and checkpoint directory per attempt |
+| `$TRACE_HOME/history.db` (`tasks`, `events` tables) | tokens, model calls, tool calls, denials, blocked commands, verifications, stop reason. Read-only, after Trace exits. |
+| profile `base_url` | pointing Trace at a credential broker, so the real API key never enters Trace's process |
+| exit code (0 = completed, 2 = not completed) | coarse status |
+
+These behaviours were verified against the code and in live runs (see `BENCHMARK_PROPOSAL.md`, M0 audit).
+
+## Where to find it
+
+trace-bench is a developer-only repository (`trace-bench`, kept separate from this one). Its README
+documents the task format, the evaluator, the safety evaluator, isolation and the SWE-bench workflow.
+No results are published on the Trace website or in this repository.

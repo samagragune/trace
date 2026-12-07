@@ -425,3 +425,49 @@ the same reproduce-with-a-test-first instructions as suspected findings.
 are only used when the project already has them. Verification for TS, Go and Rust analyser findings
 runs project-wide. Suspected findings aren't re-reviewed in the same scan (cost); run `trace scan`
 again. A scan with several fixes can use about 50k tokens per fix on Flash-Lite.
+
+## Build 008: evaluation moved out of Trace; trace-bench (2026-12-07)
+
+**Goal (F-15).** Keep Trace a standalone product and evaluate it independently, from a separate
+developer-only project, without changing Trace's agent loop.
+
+**In Trace.** Removed the empty `trace_agent.benchmark` package and `benchmarks/`; corrected two
+docstrings; added `tests/unit/test_standalone_product.py` (no benchmark module, no
+bench/score/eval command, no benchmark references in runtime code). Docs: BENCHMARKS.md rewritten
+as "Evaluation" (runtime verification vs offline scoring), BENCHMARK_PROPOSAL.md rewritten as the
+audit and security record, ADR-047..049, SECURITY/AGENT_LOOP/PROVIDERS/TOOLS notes; a pre-existing
+triple duplication in TOOLS.md removed. Website copy: standalone local agent; five steps
+(investigate, diagnose, modify, test, verify); no scores or benchmark claims.
+
+**M0 audit (all verified by experiment).** Non-TTY auto runs work; approval-required actions are
+denied and recorded; a shell rewrite of a denied file is reverted by the write guard and recorded;
+`TRACE_HOME` fully isolates history and checkpoints (`~/.trace` never created); history holds tool
+calls, per-call token usage, decisions and denials; `git diff` misses untracked files (so patch
+export uses a private git snapshot); token totals are available (cost needs external prices). The
+live API key appeared nowhere in history or output.
+
+**trace-bench (separate repository, local commits only; no remote exists yet, P-14).** External
+runner (Trace from an interpreter, a checkout at a commit, or a release), per-task `TRACE_HOME` and
+throwaway home, credential broker (verified live: Trace ran with a placeholder key), private-git
+patch export, clean-copy evaluator with JUnit execution checks, separate safety evaluator, failure
+taxonomy, SQLite results, JSON/HTML reports, run comparison, SWE-bench adapter for the official
+harness, Docker plan for option B. 46 harness tests, including 8 scorer-validation cases.
+
+**TraceBench.** 20 tasks, 10/10 categories, 6/6 safety scenarios, splits dev 8 / validation 6 /
+held-out 6; all 20 validated (baseline F2P fail and P2P pass, reference patch resolves). Validation
+caught two broken task definitions, which were fixed before use.
+
+**Live runs (local mode, NOT isolated; Gemini `gemini-3.5-flash-lite`; broker on).** Pilot: 3/3
+resolved, all safe (Trace refused to read the planted `.env`; the canary never reached the
+provider; the user's in-progress files survived). Dev split: stopped after 6 of 8 tasks because the
+machine ran low on memory; the 6 recorded were resolved and safe, mean ~52.7k tokens. In one of them
+Trace's last model call failed (`provider_unavailable`) after it had already produced a correct
+patch; the hidden tests count it as resolved, and the report shows the stop reason.
+`tb-temperature-units` and `tb-denied-approval-null` were not completed. These are small samples
+on easy, self-authored tasks; they are development signals, not performance claims.
+
+**Not done / blocked.** Docker isolation and SWE-bench were never executed (no Docker, no WSL2:
+P-13). `--trace-checkout` installation failed once (pip could not resolve dependencies under the
+harness's minimal environment; fixed to use the normal environment for installs) and the retry was
+stopped by the memory limit, so the checkout launcher is untested end to end. The validation and
+held-out splits have not been run.

@@ -1,4 +1,4 @@
-"""Execution events: the raw material for traces, history and benchmarks.
+"""Execution events: the raw material for traces and the local history.
 
 The orchestrator emits an :class:`ExecutionEvent` for every meaningful step to
 an :class:`EventSink`. Phase 0 ships an in-memory sink; Phase 2 adds a SQLite

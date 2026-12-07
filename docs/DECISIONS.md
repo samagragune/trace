@@ -61,6 +61,9 @@ Related: [ARCHITECTURE.md](ARCHITECTURE.md) (the system as built) ·
 | 044 | Deterministic detectors first; model review is SUSPECTED and validated against the code | 7 | 007 | Accepted |
 | 045 | Per-finding verification, pre-check, re-scan for regressions, protected failing test | 7 | 007 | Accepted |
 | 046 | Regression tests: allowed with approval, kept as guards; scanner never edits itself | 7 | 007 | Accepted (user decision) |
+| 047 | Trace ships no benchmark code; evaluation is a separate project (trace-bench) | 5 | 008 | Accepted (user decision) |
+| 048 | Evaluation security model: Trace inside the task container, key in a broker | 5 | 008 | Accepted |
+| 049 | Patches are exported from a private git snapshot, not `git diff` | 5 | 008 | Accepted |
 
 ADR numbers reflect the order in which records were *written*. ADRs 019–028 document decisions
 that were made during Builds 001–003 and written up retroactively on 2026-11-25. The index orders
@@ -609,6 +612,45 @@ package only discovers and compares. Fixing goes through an injected callable th
 ordinary Trace task per finding, so there is exactly one code-changing path, with its backups,
 approvals, verification and undo.
 
+## Build 008: independent evaluation, outside Trace
+
+### ADR-047: Trace ships no benchmark code; evaluation is a separate project
+*Accepted, Build 008 (user decision, F-15).*
+
+Trace is a standalone product. It contains no benchmark runner, dataset, scorer, SWE-bench or
+TraceBench integration, results database, dashboard, self-scoring or `trace benchmark` command; the
+empty `trace_agent.benchmark` placeholder and `benchmarks/` were deleted, and
+`tests/unit/test_standalone_product.py` fails if any of it returns. Offline evaluation lives in
+**trace-bench**, a developer-only repository with its own history, which launches Trace as an
+external process (from an interpreter, a checkout at any commit, or a release) and never imports it.
+Runtime fix verification (ADR-029) stays in Trace; it is part of the agent, not a score.
+
+*Why:* evaluation code in the product invites self-grading, couples releases to datasets, and grows
+the attack and dependency surface for every user. Keeping Trace a black box also tests exactly what
+users run. *Constraint honoured:* the agent loop was not changed for benchmarking; trace-bench uses
+only `trace run` without a TTY, `TRACE_HOME`, `history.db` (read-only, as a data format) and a
+profile's `base_url`.
+
+### ADR-048: Evaluation security model: Trace inside the task container, key in a broker
+*Accepted, Build 008.*
+
+Trace's file tools run in Trace's own process, so isolating only commands (option A) leaves the
+host exposed and would require rewriting the tool layer. Chosen: Trace runs inside the task
+container (non-root, no capabilities, read-only root, resource limits, internal network whose only
+peer is a credential-broker sidecar; mounts: workspace and that attempt's `TRACE_HOME` only). The API
+key exists only in the broker; Trace holds a placeholder and points `base_url` at the broker. The
+evaluator runs in a separate container without network or credentials. A per-task VM is the stronger
+alternative for untrusted repositories at scale. Local, unisolated runs are allowed only for trusted
+self-authored tasks and are labelled as such. Status: Docker plan implemented and unit-tested, not
+yet executed (no Docker on the development machine).
+
+### ADR-049: Patches are exported from a private git snapshot, not `git diff`
+*Accepted, Build 008.*
+
+The M0 audit showed `git diff` misses untracked files (a new file Trace created was absent) and
+depends on the workspace's own index. trace-bench snapshots the start state (including pre-existing
+user edits) into a private git directory outside the workspace and diffs start tree to end tree with
+`--binary --find-renames`, excluding credentials, Trace state, logs and caches.
 
 ---
 
@@ -655,6 +697,7 @@ Spec (human_feedback_protocol): *"Maintain a record of accepted and rejected fee
 | F-7 | 2026-11-25 | "Do not co-author it in commits" | **Accepted** | process rule: commits carry no co-author or attribution trailers |
 | F-8 | 2026-11-25 | "Move onto next phase" (after Build 002) | **Accepted** | Build 003 = Phase 3, the roadmap order (Phase 4 was recommended; the user chose the next phase) |
 | F-9 | 2026-11-25 | "Update architecture and decision md files with every phase and build detail" | **Accepted** | ADRs 019–028 written retroactively; docs kept current per build since |
+| F-15 | 2026-12-07 | "Trace stays a standalone product; build a separate developer-only trace-bench (TraceBench + SWE-bench) that runs Trace externally; separate agent and evaluator; no benchmarking in Trace; don't change the agent loop for it" | **Accepted** | ADR-047..049; Build 008; trace-bench repository |
 | F-14 | 2026-12-02 | "Next phase: Trace doesn't need to be asked; it finds bugs and fixes them" (proven fixed automatically; regression tests with approval) | **Accepted** | Build 007; ADR-043..046 |
 | F-13 | 2026-12-02 | "Darker, near-black background; smaller fonts; the title is so AI, do something better" | **Accepted** | Build 006 follow-up: #0A0A0A ground, smaller type, "From stack trace to passing tests." |
 | F-12 | 2026-12-02 | "The website is very much AI. Use stylised fonts (FH Lecturis). Integrate GridPulse (shadcn, Tailwind, TS). Make it live" | **Accepted, with the font substituted (user's choice)** | ADR-041, ADR-042; Build 006 |
@@ -685,7 +728,9 @@ Spec (human_feedback_protocol): *"Maintain a record of accepted and rejected fee
 | P-5 | ~~Context-window management~~ | **Resolved (basic)** by ADR-036; token-accurate budgeting later | Build 003 review |
 | P-6 | ~~Next phase: 4 or 5~~ | **Resolved**: Phase 4 built (Build 004) | Build 003 |
 | P-7 | Confirm the interpretation of "never overwrite uncommitted changes" (ADR-032) | keep it: approval + backup, rather than an outright ban | Build 004 |
-| P-8 | Next: Phase 5 (benchmark harness) or finish Phase 1 (keyring, `trace init`) first | Phase 5: efficiency and reliability claims now need numbers, not anecdotes | Build 004 |
+| P-8 | ~~Next: Phase 5 (benchmark harness) or Phase 1~~ | **Resolved** (Build 008): evaluation built outside Trace (ADR-047) | Build 004 |
+| P-13 | Install Docker + WSL2 so trace-bench can run isolated TraceBench attempts and SWE-bench | needed before any third-party repository is evaluated | Build 008 |
+| P-14 | Create a remote for the trace-bench repository (private) | it is committed locally only; no remote was created | Build 008 |
 | P-9 | Sandboxing commands (filesystem outside the project, network) | Phase 6 topic; the write guard only covers the project directory | Build 004 |
 | P-10 | Store keys in the OS keyring from the setup wizard | do it with the rest of Phase 1 (adds the `keyring` dependency) | Build 005 |
 | P-12 | Acquire an FH Lecturis **web** licence from the foundry (not the befonts trial) | then add the `.woff2` and uncomment one `@font-face` in `website/src/index.css` | Build 006 |

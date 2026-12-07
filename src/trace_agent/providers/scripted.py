@@ -1,7 +1,7 @@
 """A deterministic, offline provider that replays a script of responses.
 
 This is real, working code, not a placeholder: it is the test double used by
-unit tests, loop tests and (later) benchmark self-tests. A step can be
+unit tests and loop tests. A step can be
 
 * a ``CompletionResponse`` returned as-is,
 * a ``ProviderError`` instance, which is raised (to simulate failures), or

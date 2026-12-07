@@ -119,6 +119,13 @@ the previous tool result from the request. That proves the loop forwards real ob
 
 Illegal transitions (for example, executing without authorization) raise `TaskStateError`.
 
+## Runtime verification is not a benchmark score
+
+The completion rule below is *runtime* verification: Trace runs the project's own tests after its
+change before it may report a fix. It is evidence for the user, not a measurement of Trace. Offline
+evaluation against hidden tests happens outside Trace, in the separate trace-bench project
+(`BENCHMARKS.md`). The loop has no knowledge of it.
+
 ## Completion rule (implemented)
 
 `AgentTask.finish(StopReason.VERIFIED_FIX, ...)` succeeds only if:

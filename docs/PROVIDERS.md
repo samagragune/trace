@@ -71,6 +71,13 @@ Adapters must translate every vendor exception into:
 
 Spec rule: Trace never silently switches providers on failure.
 
+## Using a proxy or credential broker
+
+`base_url` also lets Trace talk to a local proxy instead of the provider directly. The evaluation
+harness uses this to keep the real key in a broker process: Trace gets a placeholder key and
+`base_url = http://127.0.0.1:<port>`; the broker swaps in the real credential. Verified with Gemini
+(LiteLLM sends `{base_url}/models/<model>:generateContent`).
+
 ## Adding a provider
 
 ```python

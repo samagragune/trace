@@ -158,13 +158,16 @@ with `[agent] system_prompt_file`.
 python -m venv .venv
 .venv/Scripts/activate      # Windows; use .venv/bin/activate elsewhere
 pip install -e ".[dev]"
-pytest                      # 330 tests; most use real files and real subprocesses (no network)
+pytest                      # 360 tests; most use real files and real subprocesses (no network)
 ```
+
+Trace is evaluated offline by a separate, developer-only harness that runs the `trace` command as a
+black box against hidden tests. None of it ships with Trace; see [Evaluation](docs/BENCHMARKS.md).
 
 ## Documentation
 
 [Architecture](docs/ARCHITECTURE.md) · [Agent loop](docs/AGENT_LOOP.md) · [Tools](docs/TOOLS.md) ·
-[Providers](docs/PROVIDERS.md) · [Security](docs/SECURITY.md) · [Benchmarks](docs/BENCHMARKS.md) ·
+[Providers](docs/PROVIDERS.md) · [Security](docs/SECURITY.md) · [Evaluation](docs/BENCHMARKS.md) ·
 [Decisions](docs/DECISIONS.md) · [Build log](docs/BUILD_LOG.md)
 
 ## License

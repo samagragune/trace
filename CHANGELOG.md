@@ -5,6 +5,17 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+### Removed (Build 008)
+- The empty `trace_agent.benchmark` placeholder and the `benchmarks/` directory. Trace ships no
+  benchmark code; offline evaluation is a separate developer-only project (trace-bench).
+
+### Added (Build 008)
+- A test that fails if benchmark or scoring code, or a `benchmark` command, is added to Trace.
+
+### Changed (Build 008)
+- Docs: evaluation (offline, external) is separated from runtime verification (in Trace).
+- Website: describes Trace as a standalone local agent; no scores or benchmark claims.
+
 ### Added (Build 007)
 - `trace scan` and `/scan`: finds bugs without being told (failing tests, syntax, analysers the
   project uses, logged tracebacks, validated model review), fixes PROVEN findings automatically,
