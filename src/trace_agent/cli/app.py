@@ -139,10 +139,17 @@ def _execute(description: str, config: TraceConfig, options: RunOptions) -> Agen
 
 @app.command()
 def run(
-    description: Annotated[str, typer.Argument(help="What's broken, in plain language.")],
+    description: Annotated[str | None, typer.Argument(help="What's broken, in plain language.")] = None,
     project: Annotated[
         Path, typer.Option("--project", "-C", help="Project directory.", exists=True, file_okay=False)
     ] = Path("."),
+    description_file: Annotated[
+        Path | None,
+        typer.Option(
+            "--description-file", "-f", help="Read the problem description from a file (e.g. a long issue report).",
+            exists=True, dir_okay=False,
+        ),
+    ] = None,
     mode: Annotated[ExecutionMode | None, typer.Option(help="Override the execution mode.")] = None,
     profile: Annotated[str | None, typer.Option(help="Use this provider profile instead of the active one.")] = None,
     max_iterations: Annotated[int | None, typer.Option(min=1, max=200, help="Override the iteration limit.")] = None,
@@ -152,6 +159,12 @@ def run(
     ] = None,
 ) -> None:
     """Investigate a problem, fix it when the mode allows, verify, and print the result."""
+    if (description is None) == (description_file is None):
+        raise _fail("give the problem description either as an argument or with --description-file, not both")
+    if description_file is not None:
+        description = description_file.read_text(encoding="utf-8", errors="replace")
+    if not (description or "").strip():
+        raise _fail("the problem description is empty")
     config = _load(_store())
     options = RunOptions(
         project_root=project.resolve(), mode=mode, profile=profile, max_iterations=max_iterations,

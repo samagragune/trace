@@ -1,0 +1,22 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "trace-swebench"
+version = "0.1.0"
+description = "Run Trace on SWE-bench Lite and export predictions for the official SWE-bench harness."
+requires-python = ">=3.11"
+license = "MIT"
+# Stdlib only. Optional: `datasets` (load SWE-bench by name), `swebench` (the official harness).
+dependencies = []
+
+[project.optional-dependencies]
+hub = ["datasets>=2.18"]
+harness = ["swebench"]
+
+[project.scripts]
+trace-swebench = "trace_swebench.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["trace_swebench"]

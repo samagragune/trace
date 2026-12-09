@@ -28,7 +28,7 @@ def ctx(repo):
 def test_read_only_registry_is_read_only():
     reg = default_registry(read_only=True)
     assert reg.names() == [
-        "get_project_info", "list_files", "read_file", "search_code", "parse_stack_trace", "inspect_logs", "inspect_git"
+        "get_project_info", "list_files", "read_file", "search_code", "find_symbol", "file_outline", "parse_stack_trace", "inspect_logs", "inspect_git"
     ]
     assert {reg.get(n).permission.value for n in reg.names()} == {"read"}
 

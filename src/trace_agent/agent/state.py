@@ -50,6 +50,9 @@ class TaskStatus(StrEnum):
 
 class StopReason(StrEnum):
     VERIFIED_FIX = "verified_fix"
+    # Code was changed but Trace could not verify it (e.g. the project's tests cannot run here).
+    # Reported as a proposed patch, never as a fix.
+    UNVERIFIED_PATCH = "unverified_patch"
     NO_FIX_NEEDED = "no_fix_needed"
     DIAGNOSED = "diagnosed"  # root cause identified and reported; no changes made or verified
     ANSWERED = "answered"  # the user asked a question (not a bug report) and got an answer
@@ -65,6 +68,7 @@ class StopReason(StrEnum):
 
 _STATUS_FOR_REASON: dict[StopReason, TaskStatus] = {
     StopReason.VERIFIED_FIX: TaskStatus.COMPLETED,
+    StopReason.UNVERIFIED_PATCH: TaskStatus.COMPLETED,
     StopReason.NO_FIX_NEEDED: TaskStatus.COMPLETED,
     StopReason.DIAGNOSED: TaskStatus.COMPLETED,
     StopReason.ANSWERED: TaskStatus.COMPLETED,
@@ -324,6 +328,8 @@ class AgentTask(BaseModel):
             raise TaskStateError(
                 "cannot mark the task as a verified fix: no passing verification after the last modification"
             )
+        if reason is StopReason.UNVERIFIED_PATCH and self.last_modification_seq is None:
+            raise TaskStateError("cannot report an unverified patch: Trace observed no modification")
         self.stop_reason = reason
         self.summary = summary
         self.status = _STATUS_FOR_REASON[reason]

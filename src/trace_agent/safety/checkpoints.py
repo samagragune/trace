@@ -101,6 +101,11 @@ class CheckpointStore:
     def records(self) -> list[FileRecord]:
         return list(self._files.values())
 
+    def created_in_task(self, rel_path: str) -> bool:
+        """True if Trace created ``rel_path`` during this task (it did not exist before)."""
+        record = self._files.get(rel_path)
+        return record is not None and not record.existed
+
     def changed_files(self) -> list[dict[str, str]]:
         """Files whose content differs from the original, with the kind of change."""
         out = []

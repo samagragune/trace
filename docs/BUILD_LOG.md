@@ -471,3 +471,47 @@ P-13). `--trace-checkout` installation failed once (pip could not resolve depend
 harness's minimal environment; fixed to use the normal environment for installs) and the retry was
 stopped by the memory limit, so the checkout launcher is untested end to end. The validation and
 held-out splits have not been run.
+
+## Build 009: SWE-bench Lite only; a sharper agent loop (2026-12-09)
+
+**Why.** User feedback (F-16): self-authored tasks scored by our own evaluator are not credible.
+Evaluate only on SWE-bench Lite with the official harness, retire the custom evaluation, and put the
+effort into the agent loop instead.
+
+**Retired.** The trace-bench repository (final commit `4f5378a` removes everything; history kept):
+TraceBench datasets and generators, custom evaluator, safety scorer, outcome categories, SQLite
+results database, HTML/JSON reports and compare, the untested Docker sidecar plan.
+`docs/BENCHMARK_PROPOSAL.md` deleted; its audit facts are summarized in `docs/BENCHMARKS.md`.
+
+**Agent loop (in `src/trace_agent`).**
+- Issue-text localization: `context/symbols.py` extracts identifiers from the report and finds their
+  definitions; the opening context lists named files and definitions (source before tests).
+- New READ tools `find_symbol` and `file_outline` (17 tools in total with the two built-ins).
+- Outcome `patched` → `unverified_patch` with a required `verification_note`; never a verified fix.
+- Turn-budget notes at `max(3, max_iterations // 5)` turns left and at the last turn.
+- Prompt: localize → reproduce (scratch script if no test) → root-cause fix across sibling paths →
+  don't edit existing tests → narrowed verification → delete scratch files.
+- `delete_file` on a file created in the same task is a WRITE (so cleanup works in auto mode).
+- `trace run --description-file/-f`.
+
+**SWE-bench integration (`integrations/swebench/`, not shipped).** `trace-swebench check | predict |
+evaluate | gold | summary`. Hidden fields dropped at load; workspace = `base_commit` files from a
+cached mirror, re-initialised as a one-commit repo (the upstream fix is unreachable); Trace runs as an
+external process in auto mode with its own `TRACE_HOME`, a throwaway `HOME` and the credential broker;
+the patch is a byte-faithful diff between private start and end snapshots (a CRLF corruption bug in
+the ported exporter was found by a test and fixed); predictions are appended per instance and the run
+resumes. `evaluate` runs the official `swebench.harness.run_evaluation` unmodified; `summary` reads
+the harness's own summary file and labels it "SWE-bench Lite sample (n=…)".
+
+**Verified.**
+- 382 tests (381 passed, 1 skipped: symlinks not permitted on Windows), including 12 integration
+  tests (hidden-field stripping, no future history, patch export and `git apply`, predictions format
+  and resume, broker key isolation, harness command, summary labelling, no `trace_agent` import).
+- Live end to end on a local toy instance: real Trace with Gemini `gemini-3.5-flash-lite` through the
+  broker → `verified_fix` in 11 model calls (58,033 tokens, 84 s) → one official-format prediction
+  line; the API key was found in none of the run's files (repo, `history.db`, logs, config).
+
+**Not done / blocked.** No SWE-bench instance has been run and no SWE-bench score exists: the official
+harness needs x86_64 Linux/WSL2 with Docker (P-13), and running third-party repositories' code on this
+Windows host without a container was not done. Prediction environments usually lack the repositories'
+dependencies, so many patches will be `unverified_patch` until P-15.

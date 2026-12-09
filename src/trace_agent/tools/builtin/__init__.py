@@ -8,9 +8,13 @@ from trace_agent.tools.builtin.context_tools import GetProjectInfoTool, InspectL
 from trace_agent.tools.builtin.editing import ApplyPatchTool, CreateFileTool, DeleteFileTool, EditFileTool
 from trace_agent.tools.builtin.execution import InspectGitTool, RunCommandTool, RunTestsTool
 from trace_agent.tools.builtin.filesystem import ListFilesTool, ReadFileTool, SearchCodeTool
+from trace_agent.tools.builtin.navigation import FileOutlineTool, FindSymbolTool
 from trace_agent.tools.registry import ToolRegistry
 
-READ_ONLY_TOOLS = (GetProjectInfoTool, ListFilesTool, ReadFileTool, SearchCodeTool, ParseStackTraceTool, InspectLogsTool, InspectGitTool)
+READ_ONLY_TOOLS = (
+    GetProjectInfoTool, ListFilesTool, ReadFileTool, SearchCodeTool, FindSymbolTool, FileOutlineTool,
+    ParseStackTraceTool, InspectLogsTool, InspectGitTool,
+)
 CHANGE_TOOLS = (EditFileTool, ApplyPatchTool, CreateFileTool, DeleteFileTool, RunTestsTool, RunCommandTool)
 
 
@@ -27,6 +31,8 @@ __all__ = [
     "CreateFileTool",
     "DeleteFileTool",
     "EditFileTool",
+    "FileOutlineTool",
+    "FindSymbolTool",
     "GetProjectInfoTool",
     "InspectGitTool",
     "InspectLogsTool",

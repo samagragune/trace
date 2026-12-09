@@ -43,6 +43,8 @@ Tools do **not** decide whether they may run. The orchestrator calls `safety.dec
 | `get_project_info` | READ | `directory="."` | languages, package managers, frameworks, test framework and command, git status (Build 003) |
 | `parse_stack_trace` | READ | `text, include_code=true` | Python, JS, Java/Kotlin, Go, Rust, Ruby traces → frames mapped to project files + code at the innermost project frame (Build 003) |
 | `inspect_logs` | READ | `path?, pattern, context_lines=2, tail_lines=40, max_matches=40` | no path: list log files, newest first; with a path: matching lines with context + the tail; scans the newest 5 MB (Build 003) |
+| `find_symbol` | READ | `names[1..10], directory="."` | `path:line: signature` of `def`/`class`/`function`/`fn`/`func`/... lines defining each name (dotted names by last part); source before tests; reports names not found (Build 009) |
+| `file_outline` | READ | `path` | classes, functions and methods of one file with line numbers; Python via `ast` with `[lines a-b]` ranges, other languages by pattern; refuses sensitive and binary files (Build 009) |
 
 All tool output is redacted for credential patterns before it reaches the model (ADR-017).
 
@@ -56,7 +58,7 @@ Orchestrator built-ins (names reserved; they act on task state, not on the machi
 | `edit_file` | WRITE | `path, expected_original, replacement, replace_all=false` | exact replace; must match once (or `replace_all`); closest-match hint on a miss; CRLF/BOM/trailing newline preserved; returns a diff |
 | `apply_patch` | WRITE (DESTRUCTIVE if it deletes a file) | `patch` (unified diff) | multi-file, all-or-nothing; line numbers are hints, context must match (exactly, then ignoring trailing whitespace); `/dev/null` creates/deletes |
 | `create_file` | WRITE | `path, content` | fails if the file exists |
-| `delete_file` | DESTRUCTIVE | `path` | always asks; backed up first |
+| `delete_file` | DESTRUCTIVE (WRITE for a file Trace created in this task) | `path` | pre-existing files: always asks; backed up first. Files Trace itself created in the task (e.g. a reproduction script) are ordinary writes (Build 009) |
 | `run_command` | from `classify()`: READ / EXECUTE / DESTRUCTIVE / blocked | `command, working_directory=".", timeout_seconds?` | no shell; timeout + process-tree kill; runs inside the write guard; reports files it changed |
 | `run_tests` | same as `run_command` (the detected test command is READ) | `test_command?, working_directory, timeout_seconds?` | default = detected/configured test command; summary for pytest, jest, vitest, mocha, unittest, cargo, go, maven; produces **verification evidence** |
 | `inspect_git` | READ | `operation (status, diff, diff_staged, log, show, blame), path?, revision?, max_count, start_line?, end_line?` | read-only git; offered only inside a repository |

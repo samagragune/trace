@@ -1,7 +1,8 @@
 """Trace ships as a standalone debugging agent: no benchmark runner, dataset or scorer inside it.
 
-Offline evaluation lives in the separate trace-bench project, which drives Trace as an external
-process (docs/BENCHMARKS.md). These tests keep that boundary from eroding.
+Evaluation is SWE-bench Lite with the official harness. The small integration that launches Trace
+on SWE-bench instances lives in integrations/swebench/, outside the trace_agent package, and drives
+Trace as an external process (docs/BENCHMARKS.md). These tests keep that boundary from eroding.
 """
 
 from __future__ import annotations

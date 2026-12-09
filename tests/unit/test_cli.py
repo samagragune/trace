@@ -201,3 +201,21 @@ def test_undo_restores_and_respects_later_user_edits(tmp_path):
     assert result.exit_code == 0 and "restored" in result.output
     assert (proj / "a.py").read_text() == "original\n"
     assert "nothing to undo" in runner.invoke(app, ["undo", "abc123"]).output
+
+
+def test_run_reads_description_from_file(monkeypatch, tmp_path):
+    from trace_agent.agent.orchestrator import FINISH_TOOL_NAME
+    from trace_agent.providers.scripted import tool_call_response
+
+    (tmp_path / "proj").mkdir()
+    issue = tmp_path / "issue.md"
+    issue.write_text("A long issue report about `area()`.\n", encoding="utf-8")
+    runner.invoke(app, ["config", "set-profile", "g", "-p", "gemini", "-m", "gemini-2.5-flash"])
+    provider = _scripted(monkeypatch, [tool_call_response(FINISH_TOOL_NAME, {"outcome": "diagnosed", "summary": "ok"})])
+    result = runner.invoke(app, ["run", "--description-file", str(issue), "-C", str(tmp_path / "proj")])
+    assert result.exit_code == 0, result.output
+    assert "A long issue report about `area()`." in provider.requests[0].messages[1].content
+
+    both = runner.invoke(app, ["run", "text", "--description-file", str(issue), "-C", str(tmp_path / "proj")])
+    neither = runner.invoke(app, ["run", "-C", str(tmp_path / "proj")])
+    assert both.exit_code == 1 and neither.exit_code == 1

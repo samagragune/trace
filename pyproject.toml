@@ -48,7 +48,7 @@ Documentation = "https://github.com/trace-agent/trace/tree/main/docs"
 packages = ["src/trace_agent"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "integrations/swebench/tests"]
 addopts = "-ra --strict-markers"
 filterwarnings = [
     # Emitted by LiteLLM's own models at import time; not actionable for Trace.

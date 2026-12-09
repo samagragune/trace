@@ -325,6 +325,12 @@ class Orchestrator:
                     )
                     return
 
+            budget_note = self._budget_note(task) if other_calls else ""
+            if budget_note and messages[-1].role is Role.TOOL:
+                last = messages[-1]
+                messages[-1] = Message.tool_result(last.tool_call_id or "", (last.content or "") + budget_note)
+                emit(EventType.AGENT_DECISION, {"decision": "budget_warning", "iterations_remaining": task.iterations_remaining})
+
             # Evaluate -----------------------------------------------------------------
             for index, call in enumerate(finish_calls):
                 if index == 0 and not other_calls and self._try_finish(task, call, messages, context, executor, emit):
@@ -356,6 +362,34 @@ class Orchestrator:
                 "failed attempt stops the task; reconsider the root cause before editing again."
             )
         return ""
+
+    # ------------------------------------------------------------------ iteration budget
+
+    def _budget_note(self, task: AgentTask) -> str:
+        """Tell the model, at fixed points, how many model turns it has left (Build 009).
+
+        Without it, long investigations hit the iteration limit with an unverified half-change and no
+        report. The note never changes what the model may do; it only makes the limit visible.
+        """
+        remaining = task.iterations_remaining
+        warn_at = max(3, task.max_iterations // 5)
+        if remaining not in (warn_at, 1) or remaining >= task.max_iterations:
+            return ""
+        changed = task.last_modification_seq is not None
+        if remaining == 1:
+            action = (
+                "Your next response must be finish_task: 'fixed' if tests passed after your last change, "
+                "otherwise 'patched' (explain in verification_note) or 'diagnosed'."
+                if changed
+                else "Your next response must be finish_task, e.g. 'diagnosed' with a concrete recommended_fix."
+            )
+            return f"\nnote from Trace: you have one model turn left. {action}"
+        action = (
+            "You have changed code: verify it with run_tests, then finish."
+            if changed
+            else "Make the change now if you know the root cause; otherwise finish with what you found."
+        )
+        return f"\nnote from Trace: {remaining} model turns left. {action}"
 
     # ------------------------------------------------------------------ context budget
 
@@ -425,6 +459,16 @@ class Orchestrator:
             problems = "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors())
             return reject(f"invalid finish_task arguments: {problems}")
 
+        if report.outcome is Outcome.PATCHED:
+            if task.last_modification_seq is None:
+                return reject(
+                    "outcome 'patched' requires a code change, and Trace has not observed a successful modification."
+                )
+            if not (report.verification_note or "").strip():
+                return reject(
+                    "outcome 'patched' requires verification_note: why passing tests could not confirm the change, "
+                    "and what you checked instead."
+                )
         if report.outcome is Outcome.FIXED:
             if task.last_modification_seq is None:
                 return reject(
@@ -436,7 +480,8 @@ class Orchestrator:
                 detail = f" Trace's own test run: {independent}." if independent else ""
                 return reject(
                     "outcome 'fixed' requires a passing verification after your last change, and Trace has not "
-                    f"observed one.{detail} Run the tests, fix what fails, then finish again."
+                    f"observed one.{detail} Run the tests, fix what fails, then finish again. If the tests cannot "
+                    "run in this environment, finish with 'patched' and explain why in verification_note."
                 )
 
         emit(EventType.AGENT_DECISION, {"decision": "finish", **report.model_dump(mode="json")})

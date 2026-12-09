@@ -36,7 +36,7 @@ storage can change without changing the loop.
 | 2 | Agent brain and recursive loop | ✅ complete (read-only tools, ADR-013) | 002 | `18c4240` |
 | 3 | Project understanding and investigation | ✅ complete | 003 | `af0f4aa` |
 | 4 | Code editing and execution | ✅ complete | 004 | pushed 2026-11-26 (see `git log`) |
-| 5 | Benchmark infrastructure | ↗ moved out of Trace: offline evaluation lives in the separate trace-bench repository (ADR-047) | 008 | see `git log` |
+| 5 | Benchmark infrastructure | ✅ SWE-bench Lite only: `integrations/swebench/` exports predictions for the official harness; custom evaluation retired (ADR-050). No result yet (needs Docker/WSL2, P-13) | 008, 009 | see `git log` |
 | 6 | Hardening and public release | 🔜 | — | — |
 
 Builds 001 and 002 were committed together as the repository's initial commit. Remote:
@@ -116,7 +116,7 @@ reasoning inspectable.
 traceback with Windows paths (the model never needed to open the crashing file). **Measured
 honestly:** the first cut regressed to 30.9k tokens; after fixes, 12.1k–26.0k (high variance from
 the model's batching behaviour). There is no reliable improvement on a 5-file fixture yet; the
-offline evaluation (trace-bench, ADR-047) is needed to settle it.
+SWE-bench evaluation (ADR-050) is needed to settle it.
 
 ### Build 004: Phase 4, code editing and execution (2026-11-26)
 
@@ -188,8 +188,41 @@ trace-bench (separate repo, never imports trace_agent)
   └─ judges the exported patch on a clean copy with hidden tests
 ```
 
-The M0 audit (BENCHMARK_PROPOSAL.md, section 1) verified the non-TTY, denial-recording, isolation,
-history and token behaviours these surfaces promise.
+The M0 audit verified the non-TTY, denial-recording, isolation, history and token behaviours these
+surfaces promise (summary in BENCHMARKS.md). *Superseded in Build 009:* trace-bench and its custom
+tasks and scoring were retired (ADR-050).
+
+### Build 009: SWE-bench Lite only; a sharper agent loop (2026-12-09)
+
+**Evaluation.** One benchmark, one scorer: SWE-bench Lite and the official harness. The retired
+trace-bench pieces that remain useful (private-snapshot patch export, credential broker) were moved
+into a small integration in this repository, outside the package:
+
+```
+integrations/swebench/trace_swebench/   (not shipped; never imports trace_agent)
+  dataset.py    load Lite (HF name or local .jsonl); keep only instance_id/repo/base_commit/problem_statement
+  workspace.py  cached bare mirror -> files at base_commit via a throwaway index -> one-commit repo
+  patch.py      private git dir outside the workspace; byte-faithful start..end diff
+  broker.py     credential broker (Trace gets base_url + placeholder key)
+  runner.py     per instance: TRACE_HOME + config.toml, `trace run --description-file ... --mode auto`,
+                read history.db, export patch, append predictions.jsonl (+ .meta.jsonl)
+  harness.py    unmodified `python -m swebench.harness.run_evaluation`; read its summary JSON
+  cli.py        trace-swebench check | predict | evaluate | gold | summary
+```
+
+**Agent loop.** New and changed modules:
+
+| Module | Change |
+|---|---|
+| `context.symbols` (new) | identifiers from issue text, definition finder (Python, JS/TS, Go, Rust, Ruby, Java/C#/Kotlin patterns; Python constants), file outlines (`ast` for Python) |
+| `context.selection` | opening context adds files the report names and definitions of identifiers it mentions |
+| `tools.builtin.navigation` (new) | `find_symbol`, `file_outline` (READ) |
+| `agent.builtins`, `agent.state` | outcome `patched` → `StopReason.UNVERIFIED_PATCH` (status completed, never a verified fix); `verification_note` |
+| `agent.orchestrator` | `patched` finish rules; turn-budget notes; `fixed` rejection points to `patched` |
+| `agent.prompts` | localize → reproduce → root-cause fix → don't edit existing tests → narrowed verification → clean up |
+| `tools.builtin.editing`, `safety.checkpoints` | deleting a file created in this task is WRITE (`CheckpointStore.created_in_task`) |
+| `cli.app` | `trace run --description-file/-f` |
+| `cli.render` | "Patch applied but NOT verified" for `unverified_patch` |
 
 ---
 
@@ -222,10 +255,11 @@ src/trace_agent/
                   process.py           run_process (no shell, timeout, tree kill) [B004]
                   write_guard.py       run_guarded (binding protection)           [B004]
                   builtin/filesystem.py      list_files, read_file, search_code
+                  builtin/navigation.py      find_symbol, file_outline (Build 009)
                   builtin/context_tools.py   get_project_info, parse_stack_trace, inspect_logs
                   builtin/editing.py         edit_file, apply_patch, create_file, delete_file  [B004]
                   builtin/execution.py       run_command, run_tests, inspect_git               [B004]
-  context/        ignore.py, project.py, stacktrace.py, selection.py
+  context/        ignore.py, project.py, stacktrace.py, selection.py, symbols.py
   agent/          state.py             AgentTask, ActionRecord, Hypothesis, VerificationResult
                   builtins.py          finish_task, record_hypothesis
                   orchestrator.py      the loop
@@ -480,10 +514,11 @@ recorded in BUILD_LOG (not in CI: they need a key and cost quota).
 | Files changed by *commands* aren't undoable | reported, but `trace undo` can't restore them | snapshot candidate files, or rely on git |
 | Write guard fingerprints by size + mtime | a same-size, same-mtime rewrite of a non-guarded file goes unnoticed | hash-based check for small projects |
 | No sandbox for commands | they can touch files outside the project or the network | P-9 / Phase 6 |
-| Token cost with 15 tools (41k–57k per task) | cost and latency | offline measurement in trace-bench; tool subsets per phase of a task |
+| Token cost with 17 tools (41k–57k per task) | cost and latency | measure on SWE-bench Lite; tool subsets per phase of a task |
 | Interactive approvals not yet exercised by a human | UX unknowns | manual test in a real terminal |
 | History row written only at task end | a hard crash leaves events but no task row | write the row at start, update at end |
 | Message-level Gemini thought signatures not preserved | possible degradation on text-only Gemini 3 turns | carry `provider_specific_fields` on `Message` |
-| Efficiency variance (4–8 steps for one task) | unpredictable cost | measure offline in trace-bench (ADR-047); prompt/brain tuning |
+| Efficiency variance (4–8 steps for one task) | unpredictable cost | measure on SWE-bench Lite (ADR-050); prompt/brain tuning |
+| Repository tests usually can't run during SWE-bench prediction (dependencies not installed) | most patches end `unverified_patch`; less self-correction | run `predict` inside the instance's environment image (future) |
 | Keyring, `trace init`, set-key deferred | keys only via environment variables | finish Phase 1 (ADR-014) |
 | Lexical (not semantic) context selection | may miss relevant code in large repos | revisit with benchmark evidence (ADR-015) |

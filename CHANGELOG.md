@@ -5,6 +5,31 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+### Added (Build 009)
+- Localization for issue reports without a stack trace: the opening context now lists project files
+  the report names and where the identifiers it mentions are defined.
+- `find_symbol` (where is X defined) and `file_outline` (classes/functions of a file with line
+  ranges): cheap navigation in large repositories.
+- Outcome `patched` (stop reason `unverified_patch`): code was changed but passing tests could not
+  confirm it; requires a `verification_note`. Never shown as a fix.
+- Turn-budget notes: the model is told when a fifth of its iterations remain and before its last turn.
+- `trace run --description-file/-f`: read the problem description from a file.
+- `integrations/swebench/` (trace-swebench): runs Trace on SWE-bench Lite instances, writes
+  `predictions.jsonl` in the official format, and wraps the official harness (`evaluate`, `gold`,
+  `summary`). Not part of the package.
+
+### Changed (Build 009)
+- Default prompt: localize, reproduce (a reproduction script when no test exists), fix the root cause
+  across sibling code paths, don't modify existing tests, verify with narrowed test runs, clean up.
+- `delete_file` on a file Trace created in the same task is a WRITE, not DESTRUCTIVE, so the agent can
+  remove its own reproduction script in auto mode. Deleting any pre-existing file still needs approval.
+- Evaluation is SWE-bench Lite with the official harness only (`docs/BENCHMARKS.md`).
+
+### Removed (Build 009)
+- The custom evaluation project: TraceBench datasets and generators, the custom evaluator and safety
+  scorer, the SQLite results database and the JSON/HTML reports (trace-bench repository retired).
+- `docs/BENCHMARK_PROPOSAL.md` (its still-valid audit facts moved to `docs/BENCHMARKS.md`).
+
 ### Removed (Build 008)
 - The empty `trace_agent.benchmark` placeholder and the `benchmarks/` directory. Trace ships no
   benchmark code; offline evaluation is a separate developer-only project (trace-bench).

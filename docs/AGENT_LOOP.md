@@ -122,9 +122,26 @@ Illegal transitions (for example, executing without authorization) raise `TaskSt
 ## Runtime verification is not a benchmark score
 
 The completion rule below is *runtime* verification: Trace runs the project's own tests after its
-change before it may report a fix. It is evidence for the user, not a measurement of Trace. Offline
-evaluation against hidden tests happens outside Trace, in the separate trace-bench project
-(`BENCHMARKS.md`). The loop has no knowledge of it.
+change before it may report a fix. It is evidence for the user, not a measurement of Trace. Trace is
+evaluated on SWE-bench Lite by the official harness, outside Trace (`BENCHMARKS.md`). The loop has no
+knowledge of it.
+
+## Build 009 loop improvements
+
+* **Localization from issue text.** Most real reports name code instead of pasting a stack trace.
+  The opening context adds the project files the report names and the definitions of identifiers it
+  mentions (backticked code, dotted names, `name()` calls, CamelCase, snake_case), source before tests
+  (`context/symbols.py`). `find_symbol` and `file_outline` let the model keep navigating by name.
+* **Reproduce, fix the root cause, clean up.** The default prompt asks for a reproduction script
+  when no failing test exists, fixes across sibling code paths, forbids editing existing tests, asks
+  for narrowed test runs, and has the agent delete its scratch files (allowed in auto mode because
+  deleting a file Trace itself created is a WRITE).
+* **Honest unverified patches.** Outcome `patched` -> `UNVERIFIED_PATCH`: requires a modification and a
+  `verification_note`; it never satisfies the verified-fix rule below. When `fixed` is rejected for
+  lack of a passing run, the rejection points at `patched`.
+* **Turn budget.** At `max(3, max_iterations // 5)` turns left and at the last turn, Trace appends a
+  note to the latest tool result (and records `budget_warning`), so long investigations end with a
+  report instead of an iteration-limit stop with a half-made change.
 
 ## Completion rule (implemented)
 

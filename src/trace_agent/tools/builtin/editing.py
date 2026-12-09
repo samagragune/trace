@@ -352,7 +352,11 @@ def plan_delete(args: DeleteFileInput, context: ToolContext) -> PlannedChange:
 
 class DeleteFileTool(Tool):
     name = "delete_file"
-    description = "Delete a project file. Destructive: always requires user approval (backed up first)."
+    description = (
+        "Delete a project file. Deleting a file that existed before this task is destructive and always "
+        "requires user approval (backed up first). Deleting a file you created in this task (e.g. a "
+        "reproduction script) is an ordinary write."
+    )
     permission = PermissionLevel.DESTRUCTIVE
     input_model = DeleteFileInput
 
@@ -365,7 +369,10 @@ class DeleteFileTool(Tool):
             change = plan_delete(args, context)
         except EditError as exc:
             return Assessment(self.permission, blocked=blocked, error=str(exc), error_status=exc.status)
-        return Assessment(self.permission, requires_approval=_protection(context, [change.rel]), blocked=blocked, preview=change.diff(), paths=(change.rel,))
+        # Removing a file Trace itself created in this task destroys no user data (Build 009).
+        own_file = context.checkpoints is not None and context.checkpoints.created_in_task(change.rel)
+        permission = PermissionLevel.WRITE if own_file else self.permission
+        return Assessment(permission, requires_approval=_protection(context, [change.rel]), blocked=blocked, preview=change.diff(), paths=(change.rel,))
 
     def run(self, args: DeleteFileInput, context: ToolContext) -> ToolResult:
         try:

@@ -140,6 +140,8 @@ def render_final_report(console: Console, task: AgentTask) -> None:
     lines = [f"[bold]Status:[/bold] [{style}]{task.status.value}[/{style}] ({reason})"]
     if task.stop_reason is StopReason.DIAGNOSED:
         lines.append("[dim]Diagnosis only: no files were changed and no fix was verified.[/dim]")
+    elif task.stop_reason is StopReason.UNVERIFIED_PATCH:
+        lines.append("[yellow]Patch applied but NOT verified: no passing test run confirmed it. Review it before relying on it.[/yellow]")
     lines.append("")
     lines.append(escape(task.summary or ""))
     report = task.report or {}
@@ -149,6 +151,8 @@ def render_final_report(console: Console, task: AgentTask) -> None:
         lines += ["", "[bold]Evidence[/bold]", *[f"- {escape(e)}" for e in report["evidence"]]]
     if report.get("recommended_fix"):
         lines += ["", "[bold]Recommended fix[/bold]", escape(report["recommended_fix"])]
+    if report.get("verification_note"):
+        lines += ["", "[bold]Why it is unverified[/bold]", escape(report["verification_note"])]
     if report.get("confidence"):
         lines += ["", f"[bold]Confidence:[/bold] {report['confidence']}"]
     if task.hypotheses:

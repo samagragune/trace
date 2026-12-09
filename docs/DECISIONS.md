@@ -61,9 +61,13 @@ Related: [ARCHITECTURE.md](ARCHITECTURE.md) (the system as built) ·
 | 044 | Deterministic detectors first; model review is SUSPECTED and validated against the code | 7 | 007 | Accepted |
 | 045 | Per-finding verification, pre-check, re-scan for regressions, protected failing test | 7 | 007 | Accepted |
 | 046 | Regression tests: allowed with approval, kept as guards; scanner never edits itself | 7 | 007 | Accepted (user decision) |
-| 047 | Trace ships no benchmark code; evaluation is a separate project (trace-bench) | 5 | 008 | Accepted (user decision) |
-| 048 | Evaluation security model: Trace inside the task container, key in a broker | 5 | 008 | Accepted |
-| 049 | Patches are exported from a private git snapshot, not `git diff` | 5 | 008 | Accepted |
+| 047 | Trace ships no benchmark code; evaluation is a separate project (trace-bench) | 5 | 008 | Accepted (user decision); separate-project part superseded by ADR-050 |
+| 048 | Evaluation security model: Trace inside the task container, key in a broker | 5 | 008 | Accepted; container part narrowed by ADR-052 |
+| 049 | Patches are exported from a private git snapshot, not `git diff` | 5 | 008 | Accepted (kept in the SWE-bench integration) |
+| 050 | Evaluation is SWE-bench Lite with the official harness only; custom evaluation retired | 5 | 009 | Accepted (user decision) |
+| 051 | Outcome `patched`: an honest unverified patch, never a fix | 2 | 009 | Accepted |
+| 052 | SWE-bench workspaces: base_commit with no later history; host execution needs explicit consent | 5 | 009 | Accepted |
+| 053 | Localization from issue text and name-based navigation tools; deleting own files is a WRITE | 3 | 009 | Accepted |
 
 ADR numbers reflect the order in which records were *written*. ADRs 019–028 document decisions
 that were made during Builds 001–003 and written up retroactively on 2026-11-25. The index orders
@@ -654,6 +658,59 @@ user edits) into a private git directory outside the workspace and diffs start t
 
 ---
 
+## Build 009: SWE-bench Lite only; a sharper agent loop
+
+### ADR-050: Evaluation is SWE-bench Lite with the official harness only; custom evaluation retired
+*Accepted, Build 009 (user decision, F-16). Supersedes the separate-project part of ADR-047.*
+
+Results from our own tasks scored by our own evaluator are not credible to anyone else. Retired:
+the TraceBench datasets and generators, the custom evaluator and safety scorer, outcome categories,
+the SQLite results database and JSON/HTML reports, and the trace-bench repository itself. What
+remains is a small integration in `integrations/swebench/` (in this repository, outside the
+`trace_agent` package, never importing it) that runs `trace run` on SWE-bench instances and writes
+`{"instance_id","model_name_or_path","model_patch"}` lines; correctness is decided only by the
+unmodified `python -m swebench.harness.run_evaluation`. Results are labelled "SWE-bench Lite sample
+(n=…)" unless all 300 test instances ran. ADR-047's other rule stands: the package ships no
+benchmark code (`tests/unit/test_standalone_product.py`).
+
+*Why in-repo:* one history for the agent and the integration that drives it, so a prediction can be
+tied to an exact Trace commit; the wheel still excludes it.
+
+### ADR-051: Outcome `patched`: an honest unverified patch, never a fix
+*Accepted, Build 009.*
+
+On SWE-bench, and in many real projects, the repository's tests cannot run where Trace runs (missing
+dependencies, services). Before, the agent could only claim `fixed` (rejected without a passing run)
+or `diagnosed` (which suggested no change was made, while one was). `patched` maps to
+`StopReason.UNVERIFIED_PATCH`: it requires an observed modification and a `verification_note`
+explaining what blocked verification and what was checked instead. It never satisfies the
+verified-fix rule (ADR-029), and the terminal shows "Patch applied but NOT verified".
+
+### ADR-052: SWE-bench workspaces have no later history; host execution needs explicit consent
+*Accepted, Build 009. Narrows ADR-048.*
+
+A clone would expose commits after `base_commit`, including the upstream fix. The integration checks
+out `base_commit`'s files from a cached bare mirror through a throwaway index and re-initialises the
+workspace as a one-commit repository. Hidden dataset fields are dropped at load time. Because Trace
+executes third-party code in auto mode and its file tools run in its own process, `predict` refuses
+to run outside a container unless the user passes `--allow-host-execution`; the credential broker
+keeps the real key out of Trace's process either way. The Docker sidecar plan of ADR-048 (never
+executed) was retired with trace-bench; the documented recommendation is to run the whole prediction
+step in a disposable container or VM.
+
+### ADR-053: Localization from issue text; name-based navigation; deleting own files is a WRITE
+*Accepted, Build 009.*
+
+Issue reports usually name code rather than include a stack trace, and SWE-bench repositories are
+large. The opening context now adds files the report names and definitions of identifiers it
+mentions (deterministic, bounded scan, source before tests). `find_symbol` and `file_outline` give the
+model the same capability on demand, so it reads line ranges instead of whole files. A turn-budget
+note appears at `max(3, max_iterations // 5)` and one turn remaining. Deleting a file that Trace itself
+created in the same task (tracked by the checkpoint store) is a WRITE, so the agent can remove its
+reproduction script in auto mode; deleting any pre-existing file stays DESTRUCTIVE.
+
+---
+
 ## Rejected alternatives (summary)
 
 | Alternative | Rejected in | Reason |
@@ -697,6 +754,7 @@ Spec (human_feedback_protocol): *"Maintain a record of accepted and rejected fee
 | F-7 | 2026-11-25 | "Do not co-author it in commits" | **Accepted** | process rule: commits carry no co-author or attribution trailers |
 | F-8 | 2026-11-25 | "Move onto next phase" (after Build 002) | **Accepted** | Build 003 = Phase 3, the roadmap order (Phase 4 was recommended; the user chose the next phase) |
 | F-9 | 2026-11-25 | "Update architecture and decision md files with every phase and build detail" | **Accepted** | ADRs 019–028 written retroactively; docs kept current per build since |
+| F-16 | 2026-12-09 | "We do not need an individual tracebench. Evaluate over SWE-bench Lite with the official SWE harness; our own tasks and evaluation are not credible. Retire custom datasets, scoring engine, evaluator, reports and SQLite DB. Improve the agent thinking loop. Add a small integration that launches Trace on SWE-bench tasks and exports predictions in the official format." | **Accepted** | ADR-050..053; Build 009; `integrations/swebench/` |
 | F-15 | 2026-12-07 | "Trace stays a standalone product; build a separate developer-only trace-bench (TraceBench + SWE-bench) that runs Trace externally; separate agent and evaluator; no benchmarking in Trace; don't change the agent loop for it" | **Accepted** | ADR-047..049; Build 008; trace-bench repository |
 | F-14 | 2026-12-02 | "Next phase: Trace doesn't need to be asked; it finds bugs and fixes them" (proven fixed automatically; regression tests with approval) | **Accepted** | Build 007; ADR-043..046 |
 | F-13 | 2026-12-02 | "Darker, near-black background; smaller fonts; the title is so AI, do something better" | **Accepted** | Build 006 follow-up: #0A0A0A ground, smaller type, "From stack trace to passing tests." |
@@ -729,8 +787,9 @@ Spec (human_feedback_protocol): *"Maintain a record of accepted and rejected fee
 | P-6 | ~~Next phase: 4 or 5~~ | **Resolved**: Phase 4 built (Build 004) | Build 003 |
 | P-7 | Confirm the interpretation of "never overwrite uncommitted changes" (ADR-032) | keep it: approval + backup, rather than an outright ban | Build 004 |
 | P-8 | ~~Next: Phase 5 (benchmark harness) or Phase 1~~ | **Resolved** (Build 008): evaluation built outside Trace (ADR-047) | Build 004 |
-| P-13 | Install Docker + WSL2 so trace-bench can run isolated TraceBench attempts and SWE-bench | needed before any third-party repository is evaluated | Build 008 |
-| P-14 | Create a remote for the trace-bench repository (private) | it is committed locally only; no remote was created | Build 008 |
+| P-13 | Install WSL2 + Docker (x86_64, ~120 GB free, 16 GB RAM, 8+ cores) so the official SWE-bench harness can run | no SWE-bench result can exist before this | Build 008, 009 |
+| ~~P-14~~ | ~~Create a remote for the trace-bench repository~~ | obsolete: trace-bench retired (ADR-050) | Build 009 |
+| P-15 | Run `trace-swebench predict` inside the instance's own environment image so repository tests can run during prediction | most patches are currently `unverified_patch` | Build 009 |
 | P-9 | Sandboxing commands (filesystem outside the project, network) | Phase 6 topic; the write guard only covers the project directory | Build 004 |
 | P-10 | Store keys in the OS keyring from the setup wizard | do it with the rest of Phase 1 (adds the `keyring` dependency) | Build 005 |
 | P-12 | Acquire an FH Lecturis **web** licence from the foundry (not the befonts trial) | then add the `.woff2` and uncomment one `@font-face` in `website/src/index.css` | Build 006 |

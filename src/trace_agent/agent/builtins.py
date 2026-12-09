@@ -23,6 +23,7 @@ BUILTIN_TOOL_NAMES = frozenset({FINISH_TOOL_NAME, HYPOTHESIS_TOOL_NAME})
 
 class Outcome(StrEnum):
     FIXED = "fixed"
+    PATCHED = "patched"
     DIAGNOSED = "diagnosed"
     NO_FIX_NEEDED = "no_fix_needed"
     INSUFFICIENT_INFORMATION = "insufficient_information"
@@ -31,6 +32,7 @@ class Outcome(StrEnum):
 
 OUTCOME_REASON = {
     Outcome.FIXED: StopReason.VERIFIED_FIX,
+    Outcome.PATCHED: StopReason.UNVERIFIED_PATCH,
     Outcome.DIAGNOSED: StopReason.DIAGNOSED,
     Outcome.NO_FIX_NEEDED: StopReason.NO_FIX_NEEDED,
     Outcome.INSUFFICIENT_INFORMATION: StopReason.INSUFFICIENT_INFORMATION,
@@ -46,6 +48,11 @@ class FinishInput(BaseModel):
     root_cause: str | None = Field(default=None, description="The identified root cause, if any.")
     evidence: list[str] = Field(default_factory=list, description="Observed facts, e.g. 'src/a.py:42 uses x before init'.")
     recommended_fix: str | None = Field(default=None, description="Concrete change that would fix the problem.")
+    verification_note: str | None = Field(
+        default=None,
+        description="For outcome 'patched': why the change could not be verified with passing tests, and "
+        "what you checked instead.",
+    )
     confidence: str = Field(default="medium", pattern="^(low|medium|high)$")
 
 
@@ -62,8 +69,9 @@ FINISH_TOOL = ToolDefinition(
     name=FINISH_TOOL_NAME,
     description=(
         "End the task and report the result to the user. Call it alone (not together with other tools). "
-        "outcome must be one of: fixed, diagnosed, no_fix_needed, insufficient_information, answered "
-        "(answered = the user asked a question rather than reporting a problem; put the answer in summary)."
+        "outcome must be one of: fixed, patched, diagnosed, no_fix_needed, insufficient_information, answered "
+        "(answered = the user asked a question rather than reporting a problem; put the answer in summary; "
+        "patched = you changed code but passing tests could not confirm it; explain in verification_note)."
     ),
     parameters=compact_json_schema(FinishInput.model_json_schema()),
 )
