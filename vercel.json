@@ -9,11 +9,11 @@
   "rewrites": [
     {
       "source": "/docs",
-      "destination": "/index.html"
+      "destination": "/"
     },
     {
       "source": "/docs/(.*)",
-      "destination": "/index.html"
+      "destination": "/"
     }
   ],
   "headers": [
