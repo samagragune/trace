@@ -224,6 +224,19 @@ integrations/swebench/trace_swebench/   (not shipped; never imports trace_agent)
 | `cli.app` | `trace run --description-file/-f` |
 | `cli.render` | "Patch applied but NOT verified" for `unverified_patch` |
 
+### Build 010: easier to use (2026-12-11)
+
+| Module | Change |
+|---|---|
+| `cli.prompt_input` (new) | prompt_toolkit chat prompt with the slash menu (`SlashCompleter`), Enter-picks binding, in-memory history, mode hint toolbar; `None` (plain input) outside a terminal (ADR-054) |
+| `cli.skills` (new) | `Skill`, built-ins `fix/explain/review/test/why`, Markdown skill parser, loader (built-in < `~/.trace/skills` < `.trace/skills`), `effective_mode` = stricter of session and skill (ADR-055) |
+| `cli.chat` | `COMMANDS` table drives help, menu and reserved names; `/skills`; `/` alone lists everything; skill dispatch; close-match suggestions; chat runs are `conversational` |
+| `agent.orchestrator`, `agent.prompts` | `OrchestratorSettings.conversational`: a plain first reply ends the task as `answered` (ADR-056) |
+| `cli.app` | `shorthand_argv`: `trace "..."` → `trace run "..."` (a lone mistyped command is left alone) |
+| `cli.render` | task header lists tools only when verbose; a plain first reply isn't echoed before its panel |
+| `website/public/install.sh`, `install.ps1` (new) | one-line installers (ADR-057) |
+| `website/` | landing page + multipage docs from Markdown (`website/src/docs`), pathname router, Vercel rewrites (ADR-058) |
+
 ---
 
 ## 4. Package layout (current)
@@ -269,6 +282,7 @@ src/trace_agent/
   observability/  events.py, sinks.py
   cli/            app.py (commands), session.py (composition root), render.py (terminal UI),
                   chat.py (interactive interface: welcome, setup wizard, chat, slash commands)   [B005]
+                  prompt_input.py (slash menu), skills.py (built-in and custom skills)   [B010]
 ```
 
 Size (lines of Python): agent 1,038 · providers 900 · context 860 · tools 727 · storage 704 ·

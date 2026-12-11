@@ -41,15 +41,17 @@ class ConsoleEventPrinter:
         c = self.console
         match event.type:
             case EventType.TASK_STARTED:
+                tools = f" | tools: {', '.join(p['tools'])}" if self.verbose else ""
                 c.print(
                     f"[dim]Task {event.task_id[:8]} | {escape(p['provider'])}/{escape(p['model'])} | "
-                    f"mode {p['mode']} | tools: {', '.join(p['tools'])}[/dim]",
+                    f"mode {p['mode']}{escape(tools)}[/dim]",
                     soft_wrap=True,
                 )
             case EventType.MODEL_REQUEST:
                 c.print(f"\n[bold cyan]Step {event.iteration}[/bold cyan] [dim]thinking...[/dim]")
             case EventType.MODEL_RESPONSE:
-                if p.get("content") and (self.verbose or not p.get("tool_calls")):
+                # A plain first reply is the whole answer and is shown in the final panel: don't echo it.
+                if p.get("content") and (self.verbose or (not p.get("tool_calls") and (event.iteration or 0) > 1)):
                     c.print(f"  [italic]{escape(_first_line(p['content'], 400))}[/italic]", soft_wrap=True)
             case EventType.TOOL_REQUESTED:
                 c.print(f"  [yellow]-> {escape(p['tool'])}[/yellow]({escape(_args(p['arguments']))})", soft_wrap=True)

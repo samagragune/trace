@@ -5,6 +5,23 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+### Added (Build 010)
+- One-line installers: `curl -fsSL https://trace-debugger.vercel.app/install.sh | sh` and
+  `irm https://trace-debugger.vercel.app/install.ps1 | iex` (uv, else pipx, else a private venv).
+- Slash menu in the chat: typing `/` lists every command and skill with descriptions; filter by typing,
+  arrows to choose, Enter/Tab to pick. Values after `/mode` and `/model` are completed too.
+- Skills: `/fix`, `/explain`, `/review`, `/test`, `/why`, plus custom Markdown skills from
+  `.trace/skills/` and `~/.trace/skills/`. A skill's mode can only tighten the session's mode.
+- Conversational replies in the chat: a plain first reply (no tool call) is the answer, so small talk
+  and general questions don't start an investigation.
+- `trace "..."` (and `trace fix the login test`) as shorthand for `trace run "..."`.
+- `/skills` command; `/` alone lists everything; unknown commands suggest the closest one.
+- Multipage documentation website (`/docs`): usage, how Trace was built, reference.
+
+### Changed (Build 010)
+- New dependency `prompt_toolkit` (chat line editing and the menu; plain input when not a terminal).
+- The task header no longer lists every tool unless `--verbose`/`/verbose`.
+
 ### Added (Build 009)
 - Localization for issue reports without a stack trace: the opening context now lists project files
   the report names and where the identifiers it mentions are defined.

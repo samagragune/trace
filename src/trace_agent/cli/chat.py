@@ -7,7 +7,11 @@
 * **Chat**: each message runs the agent in the current project. The session remembers earlier
   turns (request, outcome, files changed) and passes a compact summary to the next task, so
   follow-ups ("now also handle silver customers", "why did you change that?") work.
-* **Slash commands**: /help /mode /model /status /undo /history /verbose /clear /exit.
+  A plain first reply (no tool call) is a conversational answer: "hi" doesn't start an investigation.
+* **Slash menu**: typing ``/`` lists every command and skill (``prompt_input``). Commands:
+  /help /mode /model /status /undo /scan /history /skills /verbose /clear /exit.
+* **Skills**: prompt templates run with a slash (``/fix``, ``/explain``, ``/review``, ``/test``, ``/why``
+  plus custom Markdown skills from ``~/.trace/skills`` and ``.trace/skills``; see ``skills``).
 
 Everything that touches the outside world (input, the task runner, the console) is injectable,
 so the whole conversation is testable without a terminal or a model.
@@ -15,6 +19,7 @@ so the whole conversation is testable without a terminal or a model.
 
 from __future__ import annotations
 
+import difflib
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -28,13 +33,16 @@ from rich.table import Table
 from trace_agent import __version__
 from trace_agent.agent.executor import Approver, DenyAllApprover
 from trace_agent.agent.state import AgentTask, StopReason
+from trace_agent.cli.prompt_input import MenuEntry, make_terminal_input
 from trace_agent.cli.session import RunOptions
+from trace_agent.cli.skills import Skill, effective_mode, load_skills
 from trace_agent.errors import TraceError
 from trace_agent.providers.registry import DEFAULT_PROVIDERS
 from trace_agent.safety.permissions import ExecutionMode
 from trace_agent.storage.config import ProviderProfile, TraceConfig
 from trace_agent.storage.config_store import ConfigStore
 from trace_agent.storage.credentials import CredentialSource, resolve_credential
+from trace_agent.storage.paths import TracePaths
 
 BRAND = "#FFF44F"  # lemon yellow (shared with the website)
 
@@ -52,17 +60,26 @@ EXAMPLES = (
     "What does the payments module do, and where is the retry logic?",
 )
 
-HELP_ROWS = (
-    ("/help", "show this help"),
-    ("/mode [plan|confirm|auto]", "show or change the execution mode for this session"),
-    ("/model [profile]", "list provider profiles, or switch to one for this session"),
-    ("/status", "project, provider, model, mode and key status"),
-    ("/undo [task]", "restore files changed by a task (default: the last one)"),
-    ("/scan [report]", "find bugs on your own (tests, checks, logs, review); fixes proven ones unless 'report'"),
-    ("/history", "recent tasks"),
-    ("/verbose", "toggle showing model text, tool output and diffs"),
-    ("/clear", "forget earlier turns (start a fresh conversation)"),
-    ("/exit", "leave (Ctrl-D works too; Ctrl-C cancels a running task)"),
+# (name, aliases, argument hint, description). Chat commands; skills can't replace these.
+COMMANDS: tuple[tuple[str, tuple[str, ...], str, str], ...] = (
+    ("help", ("?",), "", "list commands and skills"),
+    ("mode", (), "[plan|confirm|auto]", "show or change the execution mode for this session"),
+    ("model", ("profile",), "[profile]", "list provider profiles, or switch to one for this session"),
+    ("status", (), "", "project, provider, model, mode and key status"),
+    ("undo", (), "[task]", "restore files changed by a task (default: the last one)"),
+    ("scan", (), "[report]", "find bugs on your own; fixes proven ones unless 'report'"),
+    ("history", (), "", "recent tasks"),
+    ("skills", (), "", "list skills and where custom skills live"),
+    ("verbose", (), "", "toggle showing model text, tool output and diffs"),
+    ("clear", (), "", "forget earlier turns (start a fresh conversation)"),
+    ("exit", ("quit", "q"), "", "leave (Ctrl-D works too; Ctrl-C cancels a running task)"),
+)
+COMMAND_NAMES = frozenset(n for name, aliases, _, _ in COMMANDS for n in (name, *aliases))
+CHAT_PROMPT = f"\n[bold {BRAND}]trace[/bold {BRAND}] [dim]>[/dim] "
+MODE_VALUES = (
+    ("plan", "investigate only, never change files"),
+    ("confirm", "ask before changing files or running commands"),
+    ("auto", "change files and run commands; destructive actions still ask"),
 )
 
 MAX_MEMORY_TURNS = 6
@@ -121,11 +138,15 @@ class ChatSession:
         input_fn: InputFn | None = None,
         run_fn: RunFn | None = None,
         approver_factory: Callable[[], Approver] | None = None,
+        home: Path | None = None,
     ) -> None:
         self.console = console
         self.store = store
         self.project_root = project_root.resolve()
-        self.input_fn = input_fn or (lambda prompt: console.input(prompt))
+        self.home = home or TracePaths.from_env().home
+        self._input_override = input_fn
+        self.input_fn: InputFn = input_fn or (lambda prompt: console.input(prompt))
+        self.skills: dict[str, Skill] = {}
         self.run_fn = run_fn or _default_run
         self.approver_factory = approver_factory or self._default_approver
         self.memory = SessionMemory()
@@ -143,12 +164,19 @@ class ChatSession:
         except TraceError as exc:
             self.console.print(f"[red]Error:[/red] {escape(str(exc))}", soft_wrap=True)
             return 1
+        self._load_skills()
+        if self._input_override is None:
+            terminal = make_terminal_input(
+                self.console, self.menu_entries, self._menu_values, self._toolbar, chat_prompt=CHAT_PROMPT
+            )
+            if terminal is not None:
+                self.input_fn = terminal
         if self.config.active_profile is None and not self._setup_wizard():
             return 1
         self._welcome()
         while True:
             try:
-                line = self.input_fn(f"\n[bold {BRAND}]trace[/bold {BRAND}] [dim]>[/dim] ").strip()
+                line = self.input_fn(CHAT_PROMPT).strip()
             except (EOFError, KeyboardInterrupt):
                 self.console.print("\n[dim]Bye.[/dim]")
                 return 0
@@ -188,7 +216,10 @@ class ChatSession:
         self.console.print("[dim]Try:[/dim]")
         for example in EXAMPLES:
             self.console.print(f"  [dim]-[/dim] {escape(example)}", soft_wrap=True)
-        self.console.print("[dim]Type /help for commands. Ctrl-C cancels a running task.[/dim]")
+        self.console.print(
+            "[dim]Just type: describe a problem or ask a question. Type / for commands and skills "
+            "(/help lists them). Ctrl-C cancels a running task.[/dim]"
+        )
 
     def _mode_text(self) -> str:
         mode = self.mode or self.config.agent.execution_mode
@@ -288,10 +319,16 @@ class ChatSession:
 
     # ------------------------------------------------------------------ chat
 
-    def _chat(self, message: str) -> None:
+    def _chat(self, message: str, *, mode: ExecutionMode | None = None, request: str | None = None) -> None:
         from trace_agent.cli.render import render_final_report
 
-        options = RunOptions(project_root=self.project_root, mode=self.mode, profile=self.profile, verbose=self.verbose)
+        options = RunOptions(
+            project_root=self.project_root,
+            mode=mode or self.mode,
+            profile=self.profile,
+            verbose=self.verbose,
+            conversational=True,
+        )
         try:
             task = self.run_fn(
                 message,
@@ -306,7 +343,7 @@ class ChatSession:
             return
         self.console.print()
         render_final_report(self.console, task)
-        self.memory.add(message, task)
+        self.memory.add(request or message, task)
 
     def _default_approver(self) -> Approver:
         from trace_agent.cli.render import TerminalApprover
@@ -322,12 +359,10 @@ class ChatSession:
         c = self.console
         if name in ("/exit", "/quit", "/q"):
             return False
-        if name in ("/help", "/?"):
-            table = Table(show_header=False, box=None, padding=(0, 2))
-            for cmd, text in HELP_ROWS:
-                table.add_row(f"[bold {BRAND}]{escape(cmd)}[/bold {BRAND}]", text)
-            c.print(table)
-            c.print("[dim]Anything else is sent to the agent: describe a problem or ask a question.[/dim]")
+        if name in ("/", "/help", "/?"):
+            self._print_help()
+        elif name == "/skills":
+            self._print_skills()
         elif name == "/mode":
             if args:
                 try:
@@ -365,9 +400,77 @@ class ChatSession:
         elif name == "/clear":
             self.memory.clear()
             c.print("Started a fresh conversation (earlier turns forgotten).")
+        elif name[1:] in self.skills:
+            self._run_skill(self.skills[name[1:]], line.split(maxsplit=1)[1] if len(parts) > 1 else "", line)
         else:
-            c.print(f"[yellow]Unknown command {escape(name)}.[/yellow] Type /help.")
+            known = [e.name for e in self.menu_entries()]
+            close = difflib.get_close_matches(name[1:], known, n=1)
+            hint = f" Did you mean /{close[0]}?" if close else " Type / to see the list."
+            c.print(f"[yellow]Unknown command {escape(name)}.[/yellow]{hint}")
         return True
+
+    # ------------------------------------------------------------------ skills and the slash menu
+
+    def _load_skills(self) -> None:
+        self.skills, warnings = load_skills(self.project_root, self.home, reserved=COMMAND_NAMES)
+        for warning in warnings:
+            self.console.print(f"[yellow]Skipped a skill:[/yellow] {escape(warning)}", soft_wrap=True)
+
+    def _run_skill(self, skill: Skill, arguments: str, line: str) -> None:
+        if skill.requires_arguments and not arguments.strip():
+            self.console.print(f"Usage: [bold]{escape(skill.usage)}[/bold]  [dim]{escape(skill.description)}[/dim]")
+            return
+        session_mode = self.mode or self.config.agent.execution_mode
+        mode = effective_mode(session_mode, skill.mode)
+        if mode is not session_mode:
+            self.console.print(f"[dim]/{escape(skill.name)} runs in {mode.value} mode.[/dim]")
+        self._chat(skill.render(arguments), mode=mode, request=line)
+
+    def menu_entries(self) -> list[MenuEntry]:
+        entries = [MenuEntry(name, hint, text, takes_arguments=bool(hint)) for name, _, hint, text in COMMANDS]
+        for skill in sorted(self.skills.values(), key=lambda s: s.name):
+            tag = "" if skill.source == "built-in" else f" ({skill.source} skill)"
+            entries.append(MenuEntry(
+                skill.name, skill.argument_hint, skill.description + tag, takes_arguments=bool(skill.argument_hint)
+            ))
+        return entries
+
+    def _menu_values(self, command: str) -> list[tuple[str, str]]:
+        if command == "mode":
+            return list(MODE_VALUES)
+        if command in ("model", "profile"):
+            return [(n, f"{p.model} via {p.spec().display_name}") for n, p in self.config.profiles.items()]
+        if command == "scan":
+            return [("report", "only report findings, change nothing")]
+        return []
+
+    def _toolbar(self) -> str:
+        mode = (self.mode or self.config.agent.execution_mode).value
+        return f"[dim] mode {mode}  ·  / commands and skills  ·  Ctrl-D exit[/dim]"
+
+    def _print_help(self) -> None:
+        c = self.console
+        table = Table(show_header=False, box=None, padding=(0, 2))
+        for name, _, hint, text in COMMANDS:
+            table.add_row(f"[bold {BRAND}]/{escape(name)}[/bold {BRAND}] [dim]{escape(hint)}[/dim]", text)
+        c.print("[bold]Commands[/bold]")
+        c.print(table)
+        self._print_skills()
+        c.print("[dim]Anything else is sent to the agent: describe a problem or ask a question.[/dim]")
+
+    def _print_skills(self) -> None:
+        c = self.console
+        table = Table(show_header=False, box=None, padding=(0, 2))
+        for skill in sorted(self.skills.values(), key=lambda s: s.name):
+            source = "" if skill.source == "built-in" else f" [dim]({skill.source})[/dim]"
+            table.add_row(f"[bold {BRAND}]{escape(skill.usage)}[/bold {BRAND}]", escape(skill.description) + source)
+        c.print("[bold]Skills[/bold]")
+        c.print(table)
+        c.print(
+            f"[dim]Add your own: a Markdown file in {escape(str(self.home / 'skills'))} (all projects) or "
+            f".trace/skills/ (this project) becomes /<file name>.[/dim]",
+            soft_wrap=True,
+        )
 
     def _scan(self, report_only: bool) -> None:
         from trace_agent.cli.scan_view import execute_scan

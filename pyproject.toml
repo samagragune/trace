@@ -29,6 +29,7 @@ dependencies = [
     "typer>=0.12,<1",     # CLI command parsing (spec-mandated)
     "rich>=13.7",         # terminal rendering (spec-mandated)
     "tomli-w>=1.0,<2",    # writing config.toml (stdlib tomllib can only read)
+    "prompt_toolkit>=3.0.43,<4",  # chat line editing and the slash menu (ADR-054); pure Python, no deps beyond wcwidth
     # Exact pin, upgraded deliberately after review: large dependency tree with frequent
     # releases and a past supply-chain compromise (1.82.7/1.82.8). Used only in
     # providers/litellm_adapter.py.

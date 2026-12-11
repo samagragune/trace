@@ -182,8 +182,8 @@ export function Demo() {
         </dl>
         <p className="mt-4 text-[13px] text-faint md:ml-[260px]">
           From one recorded run in{" "}
-          <a className="text-muted underline decoration-line underline-offset-4 hover:text-foreground" href="https://github.com/samagragune/trace/blob/main/docs/BUILD_LOG.md">
-            docs/BUILD_LOG.md
+          <a className="text-muted underline decoration-line underline-offset-4 hover:text-foreground" href="/docs/build-log#build-004-code-editing-and-execution">
+            the build log
           </a>{" "}
           (Build 004). Results vary by model and project.
         </p>

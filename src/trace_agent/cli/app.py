@@ -518,6 +518,27 @@ def _harden_output_streams() -> None:
                 pass
 
 
+def shorthand_argv(argv: list[str]) -> list[str]:
+    """``trace "the login test fails"`` means ``trace run "the login test fails"``.
+
+    Anything whose first word is not an option or a known command is a task description; unquoted
+    words are joined (``trace fix the login test``). A lone word that looks like a mistyped command
+    (``trace histroy``) is left alone so the user gets "No such command" instead of a model run.
+    """
+    import difflib
+
+    if not argv or argv[0].startswith("-"):
+        return argv
+    commands = set(typer.main.get_command(app).commands)  # type: ignore[attr-defined]
+    if argv[0] in commands:
+        return argv
+    count = next((i for i, a in enumerate(argv) if a.startswith("-")), len(argv))
+    words, rest = argv[:count], argv[count:]
+    if len(words) == 1 and " " not in words[0] and difflib.get_close_matches(words[0], commands, n=1, cutoff=0.7):
+        return argv
+    return ["run", " ".join(words), *rest]
+
+
 def main() -> None:
     _harden_output_streams()
-    app()
+    app(args=shorthand_argv(sys.argv[1:]), prog_name="trace")

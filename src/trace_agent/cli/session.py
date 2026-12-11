@@ -40,6 +40,7 @@ class RunOptions:
     verbose: bool = False
     test_command: str | None = None
     protect: frozenset[str] = frozenset()  # files needing explicit approval to change (scan fixes)
+    conversational: bool = False  # chat: a plain first reply ends the turn (Build 010)
 
 
 def build_provider(
@@ -98,6 +99,7 @@ def run_task(
             max_fix_attempts=agent_cfg.max_retry_attempts,
             scrub_env=scrub_vars(config),
             protected_extra=options.protect,
+            conversational=options.conversational,
         ),
         sink=sink,
         approver=approver,

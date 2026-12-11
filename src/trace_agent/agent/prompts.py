@@ -111,6 +111,8 @@ def build_task_message(
     tool_names: list[str],
     test_command: str | None = None,
     session_context: str | None = None,
+    *,
+    conversational: bool = False,
 ) -> str:
     can_modify = any(name in tool_names for name in ("edit_file", "apply_patch", "create_file"))
     if not can_modify:
@@ -130,11 +132,19 @@ def build_task_message(
             "cannot run here, finish with 'patched' and explain why."
         )
     tests = f"Project test command: {test_command}" if test_command else "No test command was detected."
+    talk = (
+        "This is a chat. If the message is conversation (a greeting, thanks, a question about you or about "
+        "earlier turns) or a general question you can answer without looking at the project, reply directly "
+        "in plain text with no tool call: that reply ends the turn. Otherwise, start working with the tools "
+        "straight away (your first response must contain a tool call) and finish with finish_task.\n"
+        if conversational
+        else ""
+    )
     return (
         f"Project root: {project_root.as_posix()}\n"
         f"{_MODE_NOTES[mode]}\n"
         f"Available tools: {', '.join(tool_names)}.\n"
-        f"{capability}\n{tests}\n\n"
+        f"{capability}\n{tests}\n{talk}\n"
         + (f"Earlier in this chat session (for follow-up questions; re-check files before relying on it):\n"
            f"{session_context.strip()}\n\n" if session_context else "")
         + f"The user's message (a problem to fix or a question to answer):\n{description.strip()}"

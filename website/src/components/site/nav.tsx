@@ -2,15 +2,23 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
+import { useLocation } from "@/lib/router";
+
 import { REPO, Wrap } from "./primitives";
 
 const LINKS = [
-  ["#demo", "Demo"],
-  ["#how", "How it works"],
-  ["#use-cases", "Use cases"],
-  ["#safety", "Safety"],
-  ["#usage", "Usage"],
+  ["/#how", "How it works"],
+  ["/docs", "Docs"],
+  ["/docs/build-log", "Build log"],
+  [REPO, "Source"],
 ] as const;
+
+/** "Docs" is current anywhere under /docs except the build log, which has its own link. */
+function isCurrent(href: string, path: string) {
+  if (href === "/docs/build-log") return path === href;
+  if (href === "/docs") return path.startsWith("/docs") && path !== "/docs/build-log";
+  return false;
+}
 
 export function Logo({ size = 28 }: { size?: number }) {
   return (
@@ -25,6 +33,9 @@ export function Logo({ size = 28 }: { size?: number }) {
 export function Nav() {
   const [scrolled, setScrolled] = React.useState(false);
   const [open, setOpen] = React.useState(false);
+  const { path } = useLocation();
+
+  React.useEffect(() => setOpen(false), [path]);
 
   React.useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -41,22 +52,27 @@ export function Nav() {
       )}
     >
       <Wrap className="flex h-16 items-center gap-6">
-        <a href="#top" className="flex items-center gap-2.5 no-underline" aria-label="Trace home">
+        <a href="/" className="flex items-center gap-2.5 no-underline" aria-label="Trace home">
           <Logo />
           <span className="font-display text-[22px] leading-none">Trace</span>
         </a>
         <nav aria-label="Primary" className="ml-auto hidden gap-7 md:flex">
           {LINKS.map(([href, label]) => (
-            <a key={href} href={href} className="text-sm text-muted no-underline transition-colors hover:text-foreground">
+            <a
+              key={href}
+              href={href}
+              aria-current={isCurrent(href, path) ? "page" : undefined}
+              className="text-sm text-muted no-underline transition-colors hover:text-foreground aria-[current=page]:text-lemon"
+            >
               {label}
             </a>
           ))}
         </nav>
         <a
-          href={REPO}
-          className="hidden h-9 items-center rounded-md border border-line px-3.5 text-sm font-medium no-underline transition-colors hover:border-foreground/40 md:inline-flex"
+          href="/docs/quickstart"
+          className="hidden h-9 items-center rounded-md bg-lemon px-3.5 text-sm font-semibold text-charcoal no-underline transition-colors hover:bg-[#fff8a0] md:inline-flex"
         >
-          GitHub
+          Get started
         </a>
         <button
           type="button"
@@ -73,12 +89,13 @@ export function Nav() {
       {open ? (
         <nav id="mobile-menu" aria-label="Mobile" className="border-t border-line md:hidden">
           <Wrap className="grid py-2">
-            {[...LINKS, [REPO, "GitHub"] as const].map(([href, label]) => (
+            {[...LINKS, ["/docs/quickstart", "Get started"] as const].map(([href, label]) => (
               <a
                 key={href}
                 href={href}
                 onClick={() => setOpen(false)}
-                className="border-b border-line py-3 font-medium no-underline last:border-b-0"
+                aria-current={isCurrent(href, path) ? "page" : undefined}
+                className="border-b border-line py-3 font-medium no-underline last:border-b-0 aria-[current=page]:text-lemon"
               >
                 {label}
               </a>

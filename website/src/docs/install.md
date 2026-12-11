@@ -1,0 +1,82 @@
+## Requirements
+
+- **Python 3.11 or newer.** The installer looks for it and stops with a message if it isn't found. If you have [uv](https://docs.astral.sh/uv/), uv takes care of Python for you.
+- Windows, macOS or Linux (including WSL).
+- `git`. The Windows installer needs it; on every system Trace uses it to protect your uncommitted work and to inspect history.
+- A model: an API key for Gemini, Groq or OpenRouter, or a local model through Ollama or an OpenAI-compatible server.
+
+## One-line install
+
+**macOS, Linux, WSL:**
+
+```bash
+curl -fsSL https://trace-debugger.vercel.app/install.sh | sh
+```
+
+**Windows (PowerShell):**
+
+```powershell
+irm https://trace-debugger.vercel.app/install.ps1 | iex
+```
+
+The script installs Trace from GitHub into its own isolated environment, so it never touches your project's packages. It uses the first of these that is available:
+
+| If you have | The script runs | Where Trace lives |
+|---|---|---|
+| `uv` | `uv tool install` | uv's tool directory |
+| `pipx` | `pipx install` | pipx's environment |
+| neither | creates a private virtual environment | `~/.trace/venv`, with a `trace` launcher in `~/.local/bin` (Windows: the venv's Scripts folder is added to your PATH) |
+
+If the launcher's folder isn't on your PATH yet, the installer tells you the line to add. On macOS and Linux, set `TRACE_BIN_DIR` to put the launcher somewhere else.
+
+Piping a script into a shell runs it with your permissions. You can read both scripts first: [install.sh](/install.sh) and [install.ps1](/install.ps1).
+
+## Manual install
+
+If you prefer to run the command yourself:
+
+```bash
+pipx install git+https://github.com/samagragune/trace
+# or
+uv tool install git+https://github.com/samagragune/trace
+```
+
+Trace is not on PyPI yet, so install it from GitHub as above.
+
+## Update
+
+Rerun the installer. It installs the latest version from GitHub over the old one. Your configuration and history in `~/.trace` are kept.
+
+## From a clone, for development
+
+```bash
+git clone https://github.com/samagragune/trace
+cd trace
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -e ".[dev]"
+pytest
+```
+
+Most tests use real files and real subprocesses, and none need a network connection or a model key.
+
+## Check the install
+
+```bash
+trace --version
+trace status            # active profile, and whether its key is found
+trace config test       # one tiny real request to your model
+```
+
+`trace config test` reports one of: OK (and whether the model supports tool calling), RATE LIMITED (with the retry delay), AUTHENTICATION FAILED, MODEL NOT FOUND, or another failure with the provider's message.
+
+## What gets written where
+
+| Path | Content |
+|---|---|
+| `~/.trace/config.toml` | provider profiles and settings (never keys) |
+| `~/.trace/history.db` | your tasks and their full, redacted event logs |
+| `~/.trace/cache/checkpoints/` | backups of files Trace changed, for `trace undo` |
+| `~/.trace/skills/` | your own [skills](/docs/commands#custom-skills), available in every project |
+
+Set `TRACE_HOME` to use a different directory instead of `~/.trace`.

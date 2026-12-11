@@ -4,7 +4,7 @@ import { GridPulse } from "@/components/ui/grid-pulse";
 import { cn } from "@/lib/utils";
 
 import { Logo } from "./nav";
-import { ButtonLink, CopyCommand, Mark, REPO, Section, SectionHead, Wrap } from "./primitives";
+import { ButtonLink, InstallCommand, Mark, REPO, Section, SectionHead, Wrap } from "./primitives";
 
 /* ------------------------------------------------------------------ how it works */
 
@@ -41,6 +41,14 @@ export function How() {
             </li>
           ))}
         </ol>
+        <p className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm md:ml-[260px]">
+          <a href="/docs/agent-loop" className="text-lemon underline decoration-lemon/40 underline-offset-4 hover:decoration-lemon">
+            How the agent loop works &rarr;
+          </a>
+          <a href="/docs/verification" className="text-muted underline decoration-line underline-offset-4 hover:text-foreground">
+            How &ldquo;fixed&rdquo; is proven
+          </a>
+        </p>
       </Wrap>
     </Section>
   );
@@ -63,7 +71,7 @@ const CASES: { title: string; text: string; prompt: React.ReactNode; shell?: boo
   {
     title: "Understand unfamiliar code",
     text: "Ask questions, get answers rather than bug reports. Follow-ups remember the conversation.",
-    prompt: "Where is the retry logic for payments?",
+    prompt: "/explain where is the retry logic for payments?",
   },
   {
     title: "Dig through logs",
@@ -71,10 +79,9 @@ const CASES: { title: string; text: string; prompt: React.ReactNode; shell?: boo
     prompt: "The worker crashed overnight. Check the logs.",
   },
   {
-    title: "Plan-only reviews",
-    text: "In plan mode Trace investigates and recommends a fix but never touches a file.",
-    prompt: <>trace run &quot;…&quot; --mode plan</>,
-    shell: true,
+    title: "Review before you commit",
+    text: "Trace reads your uncommitted changes and points out bugs, without touching a file.",
+    prompt: "/review",
   },
   {
     title: "Fully local, if you want",
@@ -89,7 +96,7 @@ export function UseCases() {
   return (
     <Section id="use-cases">
       <Wrap>
-        <SectionHead index="03" label="Use cases" title="Ask it like you'd ask a teammate." />
+        <SectionHead index="04" label="Use cases" title="Ask it like you'd ask a teammate." />
         <div className="grid gap-3 md:ml-[260px] md:grid-cols-2">
           {CASES.map((c) => (
             <article
@@ -130,7 +137,7 @@ export function Safety() {
   return (
     <Section id="safety">
       <Wrap>
-        <SectionHead index="04" label="Safety by design" title="An agent you can let into your repo.">
+        <SectionHead index="05" label="Safety by design" title="An agent you can let into your repo.">
           A model&rsquo;s tool call is a request, never permission. These guarantees are enforced in code, not in the
           prompt, so a bad model answer can&rsquo;t switch them off.
         </SectionHead>
@@ -158,8 +165,8 @@ const TABS = [
     label: "Quick start",
     body: (
       <>
-        <C># 1. install</C>
-        {"\npip install git+https://github.com/samagragune/trace\n\n"}
+        <C># 1. install (Windows PowerShell: irm https://trace-debugger.vercel.app/install.ps1 | iex)</C>
+        {"\ncurl -fsSL https://trace-debugger.vercel.app/install.sh | sh\n\n"}
         <C># 2. bring your own key (or use Ollama: no key at all)</C>
         {"\nexport GEMINI_API_KEY=...\n\n"}
         <C># 3. open the chat in your project; first run walks you through setup</C>
@@ -189,14 +196,15 @@ const TABS = [
     label: "Commands",
     body: (
       <>
-        {"trace                               "}<C># interactive chat</C>
-        {'\ntrace run "<problem>" --mode auto    '}<C># one-shot</C>
-        {"\ntrace undo [task]                   "}<C># restore files a task changed</C>
-        {"\ntrace history                       "}<C># past tasks and full traces</C>
-        {"\ntrace config set-profile ...        "}<C># providers and models</C>
-        {"\ntrace config test                   "}<C># check key, model and quota</C>
-        {"\n\n"}<C># inside the chat</C>
-        {"\n/help  /mode  /model  /status  /undo  /history  /clear  /exit"}
+        {"trace                           "}<C># open the chat</C>
+        {'\ntrace "the checkout test fails" '}<C># one task (= trace run "...")</C>
+        {"\ntrace scan                      "}<C># find bugs, fix the proven ones</C>
+        {"\ntrace undo [task]               "}<C># restore files a task changed</C>
+        {"\ntrace history                   "}<C># past tasks and full traces</C>
+        {"\ntrace config test               "}<C># check key, model and quota</C>
+        {"\n\n"}<C># in the chat: type / for the menu</C>
+        {"\n/fix /explain /review /test /why          "}<C># skills</C>
+        {"\n/mode /model /status /undo /scan /skills  "}<C># commands</C>
       </>
     ),
   },
@@ -224,7 +232,7 @@ export function Usage() {
   return (
     <Section id="usage">
       <Wrap>
-        <SectionHead index="05" label="Usage" title="Up and running in a minute." />
+        <SectionHead index="06" label="Usage" title="Up and running in a minute." />
         <div className="grid gap-10 md:ml-[260px] lg:grid-cols-[1.4fr_1fr]">
           <div className="glass overflow-hidden rounded-lg">
             <div role="tablist" aria-label="Usage examples" className="flex gap-1 overflow-x-auto border-b border-line p-2">
@@ -336,9 +344,9 @@ export function Closing() {
         <p data-grid-avoid className="guard mt-6 max-w-[54ch] text-[15px] leading-relaxed text-foreground/75 md:text-base">
           Open source and MIT licensed. Every decision Trace makes is logged, and every design choice is documented.
         </p>
-        <div className="mt-9 flex max-w-full flex-col gap-3 sm:flex-row sm:flex-wrap">
-          <CopyCommand />
-          <ButtonLink href={REPO}>Star on GitHub</ButtonLink>
+        <div className="mt-9 flex max-w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+          <InstallCommand className="sm:w-[540px]" />
+          <ButtonLink href="/docs/quickstart">Get started</ButtonLink>
         </div>
       </Wrap>
     </section>
@@ -346,28 +354,67 @@ export function Closing() {
 }
 
 export function Footer() {
-  const docs = [
-    ["Architecture", "ARCHITECTURE.md"],
-    ["Security", "SECURITY.md"],
-    ["Decisions", "DECISIONS.md"],
-    ["Build log", "BUILD_LOG.md"],
+  const links = [
+    ["/", "Home"],
+    ["/docs", "Docs"],
+    ["/docs/quickstart", "Quickstart"],
+    ["/docs/build-log", "Build log"],
+    ["/docs/security", "Security"],
+    [REPO, "Source"],
   ] as const;
   return (
     <footer className="border-t border-line py-8">
       <Wrap className="flex flex-wrap items-center justify-between gap-6">
-        <a href="#top" className="flex items-center gap-2 no-underline">
+        <a href="/" className="flex items-center gap-2 no-underline" aria-label="Trace home">
           <Logo size={22} />
           <span className="font-display text-lg">Trace</span>
         </a>
-        <nav aria-label="Documentation" className="flex flex-wrap gap-5">
-          {docs.map(([label, file]) => (
-            <a key={file} href={`${REPO}/blob/main/docs/${file}`} className="text-sm text-muted no-underline hover:text-foreground">
+        <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-2">
+          {links.map(([href, label]) => (
+            <a key={label} href={href} className="text-sm text-muted no-underline hover:text-foreground">
               {label}
             </a>
           ))}
         </nav>
-        <p className="text-[13px] text-faint">MIT License</p>
+        <p className="text-[13px] text-faint">&copy; Trace &middot; open source, MIT</p>
       </Wrap>
     </footer>
+  );
+}
+
+/* ------------------------------------------------------------------ docs links */
+
+const DOC_LINKS = [
+  ["/docs/quickstart", "Quickstart", "Install, add a key, fix your first bug."],
+  ["/docs/commands", "Commands and skills", "The slash menu, built-in skills, and your own."],
+  ["/docs/verification", "How \u201cfixed\u201d is proven", "The verified-fix invariant and independent test runs."],
+  ["/docs/security", "Security model", "What runs, what asks, what never runs."],
+  ["/docs/architecture", "Architecture", "Packages, the loop, and the dependency rules."],
+  ["/docs/build-log", "Build log", "Ten builds, and what broke when each ran for real."],
+] as const;
+
+export function DocsLinks() {
+  return (
+    <Section id="docs" className="pb-0">
+      <Wrap>
+        <SectionHead index="07" label="Docs" title="Read the docs. See how it was built.">
+          Everything from installing to the agent loop, the safety model and every design decision, written down as it
+          was built.
+        </SectionHead>
+        <ul className="grid gap-3 sm:grid-cols-2 md:ml-[260px] lg:grid-cols-3">
+          {DOC_LINKS.map(([href, title, text]) => (
+            <li key={href}>
+              <a
+                href={href}
+                className="glass group flex h-full flex-col gap-2 rounded-lg p-5 no-underline transition-colors hover:border-lemon/40"
+              >
+                <span className="font-display text-[18px] leading-tight group-hover:text-lemon">{title}</span>
+                <span className="text-sm leading-relaxed text-muted">{text}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </Wrap>
+    </Section>
   );
 }

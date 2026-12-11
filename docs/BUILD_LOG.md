@@ -515,3 +515,44 @@ the harness's own summary file and labels it "SWE-bench Lite sample (n=…)".
 harness needs x86_64 Linux/WSL2 with Docker (P-13), and running third-party repositories' code on this
 Windows host without a container was not done. Prediction environments usually lack the repositories'
 dependencies, so many patches will be `unverified_patch` until P-15.
+
+## Build 010: easier to use (2026-12-11)
+
+**Why.** User feedback (F-17): installation should be one simple command; the agent should simply
+talk and work things out; commands should be discoverable like Claude Code's skills, with `/` and a
+list to choose from; the website should be a multipage documentation site about how Trace was built,
+not just a landing page.
+
+**Install.** `curl -fsSL https://trace-debugger.vercel.app/install.sh | sh` (macOS/Linux/WSL) and
+`irm https://trace-debugger.vercel.app/install.ps1 | iex` (Windows). uv, else pipx, else a private venv
+in `~/.trace/venv`; rerun to update (ADR-057).
+
+**Chat.**
+- Slash menu (`cli/prompt_input.py`, prompt_toolkit): `/` lists commands and skills with descriptions;
+  filter, arrows, Enter/Tab; `/mode` and `/model` values completed; a hint line shows the mode.
+  Plain input when not a terminal (ADR-054).
+- Skills (`cli/skills.py`): `/fix`, `/explain`, `/review`, `/test`, `/why`; custom Markdown skills in
+  `.trace/skills/` and `~/.trace/skills/`; mode only tightens (ADR-055). `/skills`, `/` alone, and
+  "did you mean" for unknown commands.
+- Conversational replies: a plain first reply ends the turn as `answered` (ADR-056).
+- Quieter output: the tool list only in verbose mode; a plain reply is not printed twice.
+
+**CLI.** `trace "..."` and `trace fix the login test` run a task (`shorthand_argv`).
+
+**Website.** Landing page plus `/docs`: Start here, Use it, How it was built (architecture, agent loop,
+tools, verification, security, evaluation, build log, decisions) and Reference (ADR-058).
+
+
+**Verified.**
+- 406 tests (405 passed, 1 skipped: symlinks not permitted on Windows), including 24 new ones
+  (skill parsing and precedence, mode-only-tightens, slash menu matching and completion, `/` listing,
+  "did you mean", conversational replies, skill dispatch, `trace "..."` shorthand).
+- Live chat with Gemini `gemini-3.5-flash-lite`: "hi! what can you do?" got a direct reply in one
+  model call with no tools (4,330 tokens); `/explain how is the silver discount computed?` ran in plan
+  mode and answered correctly from the code (5 steps, 23,105 tokens).
+- `install.ps1` run for real on Windows (PowerShell 5.1) into a scratch `TRACE_HOME` with
+  `TRACE_NO_MODIFY_PATH=1`: venv method installed Trace, `trace --version` printed `trace 0.1.0`, user
+  PATH untouched. The first attempt found a real bug (5.1 strips double quotes passed to native
+  commands, so the Python check failed); fixed. `install.sh` was syntax-checked only (`sh -n`): no
+  Linux/WSL machine was available here, and the uv/pipx branches of both scripts were not exercised.
+- Website: `npm run build` passes; every docs route checked in `vite preview` at 360px and 1440px.

@@ -3,7 +3,9 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 export const REPO = "https://github.com/samagragune/trace";
-export const INSTALL = "pip install git+https://github.com/samagragune/trace";
+export const SITE = "https://trace-debugger.vercel.app";
+export const INSTALL_SH = `curl -fsSL ${SITE}/install.sh | sh`;
+export const INSTALL_PS = `irm ${SITE}/install.ps1 | iex`;
 
 /** Centred column with symmetric gutters (16px minimum on phones). */
 export function Wrap({ className, ...props }: React.ComponentProps<"div">) {
@@ -60,8 +62,13 @@ export function ButtonLink({
   );
 }
 
-/** The install command as a copy button, with a polite status message for screen readers. */
-export function CopyCommand({ className }: { className?: string }) {
+export const INSTALLS = [
+  { id: "unix", label: "macOS / Linux", command: INSTALL_SH },
+  { id: "windows", label: "Windows (PowerShell)", command: INSTALL_PS },
+] as const;
+
+/** A command as a copy button, with a polite status message for screen readers. */
+export function CopyCommand({ command = INSTALL_SH, prompt = "$", className }: { command?: string; prompt?: string; className?: string }) {
   const [state, setState] = React.useState<"idle" | "copied" | "failed">("idle");
   React.useEffect(() => {
     if (state === "idle") return;
@@ -71,7 +78,7 @@ export function CopyCommand({ className }: { className?: string }) {
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(INSTALL);
+      await navigator.clipboard.writeText(command);
       setState("copied");
     } catch {
       setState("failed");
@@ -83,13 +90,13 @@ export function CopyCommand({ className }: { className?: string }) {
       type="button"
       onClick={copy}
       className={cn(
-        "glass group flex h-11 min-w-0 max-w-full items-center gap-3 rounded-md pl-4 pr-1.5 text-left font-mono text-xs transition-colors hover:border-lemon/50",
+        "glass group flex min-h-11 w-full min-w-0 max-w-full items-center gap-3 rounded-md py-1.5 pl-4 pr-1.5 text-left font-mono text-xs transition-colors hover:border-lemon/50",
         className,
       )}
-      aria-label={`Copy install command: ${INSTALL}`}
+      aria-label={`Copy command: ${command}`}
     >
-      <span aria-hidden className="text-lemon">$</span>
-      <code className="min-w-0 truncate">{INSTALL}</code>
+      <span aria-hidden className="text-lemon">{prompt}</span>
+      <code className="min-w-0 flex-1 break-all leading-relaxed">{command}</code>
       <span
         aria-hidden
         className="ml-auto flex-none rounded bg-white/8 px-2.5 py-1.5 font-sans text-xs font-medium text-muted transition-colors group-hover:bg-lemon group-hover:text-charcoal"
@@ -97,9 +104,38 @@ export function CopyCommand({ className }: { className?: string }) {
         {state === "copied" ? "Copied" : state === "failed" ? "Select it" : "Copy"}
       </span>
       <span role="status" className="sr-only">
-        {state === "copied" ? "Install command copied to clipboard" : state === "failed" ? "Copy failed" : ""}
+        {state === "copied" ? "Command copied to clipboard" : state === "failed" ? "Copy failed" : ""}
       </span>
     </button>
+  );
+}
+
+/** The one-line installer, with a toggle between the shell script and the PowerShell one. */
+export function InstallCommand({ className }: { className?: string }) {
+  const [os, setOs] = React.useState<(typeof INSTALLS)[number]["id"]>(() =>
+    typeof navigator !== "undefined" && /Win/i.test(navigator.userAgent) ? "windows" : "unix",
+  );
+  const current = INSTALLS.find((i) => i.id === os) ?? INSTALLS[0];
+  return (
+    <div className={cn("grid w-full min-w-0 max-w-[600px] gap-2", className)}>
+      <div role="group" aria-label="Operating system" data-grid-avoid className="flex flex-wrap gap-1">
+        {INSTALLS.map((i) => (
+          <button
+            key={i.id}
+            type="button"
+            aria-pressed={os === i.id}
+            onClick={() => setOs(i.id)}
+            className={cn(
+              "rounded px-2.5 py-1 font-mono text-[11px] transition-colors",
+              os === i.id ? "bg-lemon/12 text-lemon" : "text-faint hover:text-foreground",
+            )}
+          >
+            {i.label}
+          </button>
+        ))}
+      </div>
+      <CopyCommand command={current.command} prompt={os === "windows" ? ">" : "$"} />
+    </div>
   );
 }
 

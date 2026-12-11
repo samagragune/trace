@@ -5,23 +5,41 @@
 Trace is an open-source debugging agent that runs on your machine. It uses the model provider you
 choose with your own key (BYOK). There is no Trace account and no Trace server.
 
-**Status: v0.1.0, Build 007 (finds bugs on its own).** Trace investigates a bug, edits your
+**Status: v0.1.0, Build 010 (easier to use).** Trace investigates a bug, edits your
 code, runs your tests, and only reports "fixed" after **it has re-run your tests itself** and they
 pass. Every file it changes is backed up and can be restored with `trace undo`. Details and test
-results: [docs/BUILD_LOG.md](docs/BUILD_LOG.md).
+results: [docs/BUILD_LOG.md](docs/BUILD_LOG.md). Full docs: **https://trace-debugger.vercel.app/docs**
+
+## Install
+
+```bash
+# macOS, Linux, WSL
+curl -fsSL https://trace-debugger.vercel.app/install.sh | sh
+```
+
+```powershell
+# Windows PowerShell
+irm https://trace-debugger.vercel.app/install.ps1 | iex
+```
+
+The installer needs Python 3.11+ and git. It installs Trace from GitHub into its own environment
+(with `uv` if you have it, else `pipx`, else a private venv in `~/.trace/venv`). Rerun it to update.
+Prefer to do it yourself: `pipx install git+https://github.com/samagragune/trace`. Not on PyPI yet.
+From a clone, for development: `pip install -e ".[dev]"`.
 
 ## Quick start
 
 ```bash
-pip install -e ".[dev]"            # from a clone; not yet on PyPI
-
-export GEMINI_API_KEY=...          # or GROQ_API_KEY / OPENROUTER_API_KEY; Ollama needs none
-trace config set-profile gem --provider gemini --model gemini-3.5-flash-lite
-trace config test                  # one tiny real request: OK / RATE LIMITED / AUTH FAILED / MODEL NOT FOUND
-
 cd my-project
-trace                              # opens the chat (first run walks you through setup)
-trace run "Checkout fails for gold customers with 'ValueError: order total cannot be negative'"
+trace                              # first run: pick a provider and model, check the key; then chat
+```
+
+Then just type. Describe what's broken ("checkout fails for gold customers with ValueError") and
+Trace investigates, fixes and verifies; ask a question and it answers; say hi and it simply replies.
+Type `/` to pick a command or skill from a menu. One-shot, without the chat:
+
+```bash
+trace "Checkout fails for gold customers with 'ValueError: order total cannot be negative'"
 ```
 
 What a run looks like:
@@ -62,19 +80,52 @@ resolved, still open, or **newly broken** (regressions). Every fix is a normal t
 
 Running `trace` in a project opens an interactive chat: a welcome screen showing the detected
 project, model, mode and key status, then a prompt. Describe a problem and Trace fixes it, or ask a
-question and it answers. Follow-ups remember the conversation. Slash commands:
+question and it answers. Conversation ("hi", "what can you do?", "why did you change that?") gets a
+direct reply without an investigation. Follow-ups remember the conversation.
+
+Type **`/`** and a menu lists every command and skill; keep typing to filter, ↑/↓ to choose, Enter or
+Tab to pick, Esc to close.
 
 | Command | Does |
 |---|---|
+| `/help` (or `/` + Enter) | list commands and skills |
 | `/mode [plan\|confirm\|auto]` | show or change the mode for this session |
 | `/model [profile]` | list provider profiles or switch for this session |
 | `/status` | project, model, mode, key and memory |
 | `/undo [task]` | restore files changed by a task (default: the last one) |
 | `/scan [report]` | find bugs on your own; fixes proven ones unless `report` |
 | `/history` | recent tasks |
+| `/skills` | list skills and where custom ones live |
 | `/verbose` | show model text, tool output and diffs |
 | `/clear` | start a fresh conversation |
 | `/exit` | leave (Ctrl-D also works; Ctrl-C cancels a running task) |
+
+### Skills
+
+| Skill | Does |
+|---|---|
+| `/fix <what's broken>` | investigate, fix the root cause, verify with the tests |
+| `/explain <question or path>` | answer from the code (plan mode: read-only) |
+| `/review [focus]` | review uncommitted changes for bugs (plan mode) |
+| `/test [filter]` | run the tests and fix what fails |
+| `/why <error>` | find the root cause without changing files (plan mode) |
+
+Add your own: a Markdown file in `.trace/skills/<name>.md` (this project) or `~/.trace/skills/<name>.md`
+(every project) becomes `/<name>`. Optional front matter sets `description`, `arguments` (menu hint)
+and `mode`; `$ARGUMENTS` in the body is replaced by what you type after the command.
+
+```markdown
+---
+description: Check a migration for data loss
+arguments: <migration file>
+mode: plan
+---
+Review the database migration $ARGUMENTS. Look for dropped columns, missing defaults and
+irreversible steps. Do not change files.
+```
+
+A skill is only text sent to the model. Its `mode` can make a run stricter than your session's mode,
+never looser, so a skill in a cloned repository can't switch approvals off.
 
 ## Website
 

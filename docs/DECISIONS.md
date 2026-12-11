@@ -68,6 +68,11 @@ Related: [ARCHITECTURE.md](ARCHITECTURE.md) (the system as built) ·
 | 051 | Outcome `patched`: an honest unverified patch, never a fix | 2 | 009 | Accepted |
 | 052 | SWE-bench workspaces: base_commit with no later history; host execution needs explicit consent | 5 | 009 | Accepted |
 | 053 | Localization from issue text and name-based navigation tools; deleting own files is a WRITE | 3 | 009 | Accepted |
+| 054 | Chat input via prompt_toolkit with a slash menu; plain input outside a terminal | UX | 010 | Accepted |
+| 055 | Skills are prompt templates; a skill's mode can only tighten; commands can't be overridden | UX | 010 | Accepted |
+| 056 | Conversational replies: a plain first reply in the chat is the answer | UX | 010 | Accepted |
+| 057 | One-line installers served by the website; isolated install via uv, pipx or a private venv | UX | 010 | Accepted |
+| 058 | Docs website: multipage SPA from Markdown, rewrites on Vercel | UX | 010 | Accepted |
 
 ADR numbers reflect the order in which records were *written*. ADRs 019–028 document decisions
 that were made during Builds 001–003 and written up retroactively on 2026-11-25. The index orders
@@ -709,6 +714,66 @@ note appears at `max(3, max_iterations // 5)` and one turn remaining. Deleting a
 created in the same task (tracked by the checkpoint store) is a WRITE, so the agent can remove its
 reproduction script in auto mode; deleting any pre-existing file stays DESTRUCTIVE.
 
+## Build 010: easier to use
+
+### ADR-054: Chat input via prompt_toolkit with a slash menu; plain input outside a terminal
+*Accepted, Build 010.*
+
+Typing `/` should show what is available, as in Claude Code, instead of making users remember
+commands. Rich has no completion menu, so the chat prompt uses `prompt_toolkit` (pure Python, one
+dependency: `wcwidth`; widely used by IPython and others). It is only used when stdin and stdout are
+both terminals; pipes, CI and tests get the previous plain prompt, so the chat stays fully scriptable.
+Input history is in memory only: chat text can contain pasted secrets and is never written to disk.
+Enter on a highlighted menu entry picks it (adding a space if it takes arguments, otherwise running it).
+*Rejected:* a numbered menu after `/` + Enter (two steps, no filtering); readline completion (not on
+Windows).
+
+### ADR-055: Skills are prompt templates; a skill's mode can only tighten; commands can't be overridden
+*Accepted, Build 010.*
+
+A skill is a named instruction (`$ARGUMENTS` substituted) plus an optional mode: built-ins `fix`,
+`explain`, `review`, `test`, `why`; custom Markdown files in `~/.trace/skills` and
+`<project>/.trace/skills` (project wins). A project skill comes from the repository, which may not be
+trusted, so its `mode` is combined with the session's as the **stricter** of the two: `mode: auto` in
+a cloned repo cannot switch approvals off. Skills get no extra tools or permissions: every action is
+still authorized by the executor. Chat commands (`/mode`, `/undo`...) are reserved. Bad skill files are
+skipped with a warning, never fatal. *Rejected:* skills that run shell commands directly (bypasses the
+permission pipeline).
+
+### ADR-056: Conversational replies: a plain first reply in the chat is the answer
+*Accepted, Build 010.*
+
+"hi" used to start a full investigation and end in an idle nudge or `answered` after several calls.
+In the chat (`OrchestratorSettings.conversational`), the task message tells the model it may reply
+in plain text to conversation or general questions, and a first response with text and no tool call
+ends the task as `answered` (an `AGENT_DECISION conversational_reply` event is logged). Only the
+*first* response qualifies, so mid-investigation text is still nudged, and nothing was read or
+changed, so no claim about the code is made. One-shot `trace run` and the SWE-bench integration keep
+it off. *Risk:* a model that announces "I'll look at the code" without a tool call ends the turn; the
+user can say "go ahead" and the session memory carries on.
+
+### ADR-057: One-line installers served by the website
+*Accepted, Build 010.*
+
+`install.sh` (POSIX sh) and `install.ps1` are static files on the website. Each installs from GitHub
+into an isolated environment, preferring `uv tool install`, then `pipx`, then a private venv in
+`$TRACE_HOME/venv` (launcher in `~/.local/bin`, or the venv's Scripts folder added to the user PATH on
+Windows; `TRACE_NO_MODIFY_PATH=1` skips that). Rerunning updates. The PowerShell script runs in a child
+scope and never calls `exit` (under `irm | iex` that would close the user's terminal), and avoids
+double quotes in arguments to native commands (Windows PowerShell 5.1 strips them; found when testing).
+Piping a script to a shell is a trust decision; the scripts are short, commented, and the manual
+`pipx install git+…` route is documented next to them. *Rejected:* publishing to PyPI now (name and
+release process not decided; tracked separately).
+
+### ADR-058: Docs website: multipage SPA from Markdown, rewrites on Vercel
+*Accepted, Build 010.*
+
+The site becomes a landing page plus `/docs/*`: usage, how Trace was built (architecture, loop, tools,
+verification, security, evaluation, build log, decisions) and reference. Pages are Markdown files in
+`website/src/docs`, rendered with `marked` at runtime, routed by a small pathname router (no router
+dependency) with Vercel rewrites to `index.html`. *Trade-off:* client-rendered docs are less
+crawlable than prerendered HTML; acceptable for now.
+
 ---
 
 ## Rejected alternatives (summary)
@@ -754,6 +819,7 @@ Spec (human_feedback_protocol): *"Maintain a record of accepted and rejected fee
 | F-7 | 2026-11-25 | "Do not co-author it in commits" | **Accepted** | process rule: commits carry no co-author or attribution trailers |
 | F-8 | 2026-11-25 | "Move onto next phase" (after Build 002) | **Accepted** | Build 003 = Phase 3, the roadmap order (Phase 4 was recommended; the user chose the next phase) |
 | F-9 | 2026-11-25 | "Update architecture and decision md files with every phase and build detail" | **Accepted** | ADRs 019–028 written retroactively; docs kept current per build since |
+| F-17 | 2026-12-11 | "Work on the user experience of Trace. Easier installation, a simpler command. Let the agent simply talk and work things out, with commands available as skills like Claude Code with a simple '/' and a list to choose from. Make usage easier. The site should be a multipage doc of how it was built, not just what it does; take inspiration from klaw-supervisor.vercel.app. Commit and make the site live." | **Accepted** | ADR-054..058; Build 010 |
 | F-16 | 2026-12-09 | "We do not need an individual tracebench. Evaluate over SWE-bench Lite with the official SWE harness; our own tasks and evaluation are not credible. Retire custom datasets, scoring engine, evaluator, reports and SQLite DB. Improve the agent thinking loop. Add a small integration that launches Trace on SWE-bench tasks and exports predictions in the official format." | **Accepted** | ADR-050..053; Build 009; `integrations/swebench/` |
 | F-15 | 2026-12-07 | "Trace stays a standalone product; build a separate developer-only trace-bench (TraceBench + SWE-bench) that runs Trace externally; separate agent and evaluator; no benchmarking in Trace; don't change the agent loop for it" | **Accepted** | ADR-047..049; Build 008; trace-bench repository |
 | F-14 | 2026-12-02 | "Next phase: Trace doesn't need to be asked; it finds bugs and fixes them" (proven fixed automatically; regression tests with approval) | **Accepted** | Build 007; ADR-043..046 |

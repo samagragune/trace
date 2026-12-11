@@ -79,6 +79,18 @@ both enforce the project boundary.
 - **Verification can't be faked (ADR-029).** "Fixed" requires Trace's own passing test run after the
   last change.
 
+### Skills, chat input and the installer ✅ (Build 010)
+- A skill (`/fix`, or a Markdown file in `.trace/skills/` or `~/.trace/skills/`) is only text sent
+  to the model, with the same trust as any file in the repository. It gets no extra tools or
+  permissions. Its `mode` can only make a run stricter than the session's mode, so `mode: auto` in a
+  cloned repository cannot switch approvals off. Chat commands can't be replaced by skills.
+- The chat keeps input history in memory only; pasted secrets are never written to disk by it.
+- In the chat, a plain first reply ends the turn as `answered`: nothing was read or changed, so it
+  makes no claim about the code. Verified-fix rules are unchanged.
+- `install.sh` / `install.ps1` install from GitHub into an isolated environment (uv, pipx or a
+  private venv). Piping a script into a shell is a trust decision: both are short and commented,
+  and `pipx install git+https://github.com/samagragune/trace` is the documented manual route.
+
 ## Running Trace under an evaluation harness (Builds 008-009)
 
 The SWE-bench integration (`integrations/swebench/`) relies on these existing properties:

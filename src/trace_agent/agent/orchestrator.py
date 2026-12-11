@@ -87,6 +87,10 @@ class OrchestratorSettings:
     # Extra files that need explicit approval to change, e.g. the failing test a scan fix targets,
     # so a "fix" can't be achieved by weakening the test (Build 007).
     protected_extra: frozenset[str] = frozenset()
+    # ---- Build 010 ----------------------------------------------------------------------------
+    # Chat: a plain-text first reply (no tool call) is a conversational answer that ends the turn,
+    # so "hi" or "what can you do?" doesn't spin up an investigation. Off for one-shot runs.
+    conversational: bool = False
 
 
 class Orchestrator:
@@ -167,7 +171,8 @@ class Orchestrator:
         for event_type, payload in pending_events:
             emit(event_type, payload)
         task_message = build_task_message(
-            description, root, self.settings.mode, tool_names, context.test_command, session_context
+            description, root, self.settings.mode, tool_names, context.test_command, session_context,
+            conversational=self.settings.conversational,
         )
         messages: list[Message] = [Message.system(self.system_prompt), Message.user(task_message + opening)]
 
@@ -277,6 +282,12 @@ class Orchestrator:
 
             # Decide ----------------------------------------------------------------
             if not response.tool_calls:
+                reply = (response.message.content or "").strip()
+                if self.settings.conversational and task.model_calls == 1 and reply:
+                    # Nothing was investigated or changed: this is talk, not a claim about the code.
+                    emit(EventType.AGENT_DECISION, {"decision": "conversational_reply"})
+                    task.finish(StopReason.ANSWERED, reply)
+                    return
                 if monitor.record_idle():
                     task.finish(
                         StopReason.NO_PROGRESS,

@@ -1,6 +1,6 @@
 import { GridPulse } from "@/components/ui/grid-pulse";
 
-import { ButtonLink, CopyCommand, Mark, REPO, Wrap } from "./primitives";
+import { ButtonLink, InstallCommand, Mark, REPO, Wrap } from "./primitives";
 
 export function Hero() {
   return (
@@ -24,12 +24,17 @@ export function Hero() {
           the smallest fix, and reruns your test suite before calling anything done. Runs locally, with your own
           model key.
         </p>
-        <div className="mt-9 flex max-w-full flex-col gap-3 sm:flex-row sm:flex-wrap">
-          <CopyCommand className="sm:w-auto" />
-          <ButtonLink href={REPO}>View on GitHub</ButtonLink>
+        <div className="mt-9 flex max-w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+          <InstallCommand className="sm:w-[540px]" />
+          <div className="flex flex-wrap gap-3">
+            <ButtonLink href="/docs/quickstart">Get started</ButtonLink>
+            <ButtonLink href={REPO} variant="ghost">
+              Source
+            </ButtonLink>
+          </div>
         </div>
         <p data-grid-avoid className="mt-6 font-mono text-xs text-faint">
-          Python 3.11+ &nbsp;·&nbsp; Windows, macOS, Linux &nbsp;·&nbsp; MIT &nbsp;·&nbsp; no account, no server
+          Python 3.11+ &nbsp;·&nbsp; Windows, macOS, Linux &nbsp;·&nbsp; MIT &nbsp;·&nbsp; no account, no server &nbsp;·&nbsp; then run <span className="text-muted">trace</span>
         </p>
       </Wrap>
     </section>
