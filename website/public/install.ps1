@@ -118,7 +118,7 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
 
 if (Get-Command uv -ErrorAction SilentlyContinue) {
     Say 'installing with uv'
-    uv tool install --force --python '>=3.11' "trace-agent @ $Source"
+    uv tool install --force --reinstall-package trace-agent --python '>=3.11' "trace-agent @ $Source"
     if ($LASTEXITCODE -ne 0) { Fail 'uv tool install failed (see above).' }
     $Method = 'uv'
     $BinDir = "$(uv tool dir --bin)".Trim()
@@ -140,6 +140,9 @@ if (Get-Command uv -ErrorAction SilentlyContinue) {
         $venvPy = Join-Path $VenvDir 'Scripts\python.exe'
         $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
         & $venvPy -m pip install --quiet --upgrade --disable-pip-version-check pip 2>&1 | Out-Null
+        # Remove the previous Trace (not its dependencies) so a rerun always installs the latest
+        # code: the version number doesn't change with every commit, so pip would skip it.
+        & $venvPy -m pip uninstall --yes --quiet trace-agent 2>&1 | Out-Null
         $ErrorActionPreference = $eap
         Say '[2/3] installing Trace and its dependencies (about 70 packages; a few minutes on a slow connection)'
         Install-WithProgress $venvPy $Source
@@ -180,7 +183,7 @@ if (-not $env:TRACE_NO_MODIFY_PATH) {
 }
 
 Say "installed ($Method)"
-$version = & $exe --version
+$version = "$(& $exe --version)" -replace '^trace ', 'Trace '
 Write-Host ''
 if ($exposed -or $env:TRACE_NO_MODIFY_PATH) {
     Say "$version is ready. In any terminal, go to your project and type:  trace"

@@ -103,7 +103,7 @@ command -v git >/dev/null 2>&1 || fail "git is needed to fetch Trace. Install gi
 
 if command -v uv >/dev/null 2>&1; then
     say "installing with uv"
-    uv tool install --force --python ">=3.11" "trace-agent @ $SOURCE"
+    uv tool install --force --reinstall-package trace-agent --python ">=3.11" "trace-agent @ $SOURCE"
     METHOD="uv"
     EXE="$(uv tool dir --bin)/trace"
 else
@@ -117,6 +117,8 @@ else
         say "[1/3] creating an environment in $VENV_DIR ($("$PYTHON" --version))"
         "$PYTHON" -m venv "$VENV_DIR" || fail "could not create a virtual environment (on Debian/Ubuntu: sudo apt install python3-venv)"
         "$VENV_DIR/bin/python" -m pip install --quiet --upgrade --disable-pip-version-check pip >/dev/null 2>&1 || true
+        # Remove the previous Trace (not its dependencies) so a rerun always installs the latest code.
+        "$VENV_DIR/bin/python" -m pip uninstall --yes --quiet trace-agent >/dev/null 2>&1 || true
         say "[2/3] installing Trace and its dependencies (about 70 packages; a few minutes on a slow connection)"
         install_with_progress "$VENV_DIR/bin/python" "$SOURCE"
         say "[3/3] making the trace command available"
@@ -147,7 +149,7 @@ if [ -z "${TRACE_NO_MODIFY_PATH:-}" ]; then
 fi
 
 say "installed ($METHOD)"
-VERSION="$("$EXE" --version 2>/dev/null || echo trace)"
+VERSION="$("$EXE" --version 2>/dev/null | sed 's/^trace /Trace /' || echo Trace)"
 echo
 if [ -n "$LINKED" ] || [ -n "${TRACE_NO_MODIFY_PATH:-}" ]; then
     say "$VERSION is ready. Go to your project and type:  trace"
