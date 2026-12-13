@@ -151,7 +151,12 @@ if (Get-Command uv -ErrorAction SilentlyContinue) {
 
 Say "installed ($Method)"
 if (Get-Command trace -ErrorAction SilentlyContinue) {
-    Say "ready ($(trace --version)). Open a project folder and run: trace"
+    Say "ready ($(trace --version)). cd into your project folder and run: trace"
+    if ($Method -eq 'venv') {
+        Say 'other terminals: open a new one. Terminals inside VS Code, Cursor or an already-open Windows Terminal'
+        Say 'keep the old PATH until you fully restart that app, or run in them:'
+        Write-Host '  $env:Path = [Environment]::GetEnvironmentVariable(''Path'',''Machine'') + '';'' + [Environment]::GetEnvironmentVariable(''Path'',''User'')' -ForegroundColor Gray
+    }
 } else {
     Say 'open a new terminal so PATH updates, then run: trace'
 }
