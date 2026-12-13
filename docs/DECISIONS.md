@@ -73,6 +73,7 @@ Related: [ARCHITECTURE.md](ARCHITECTURE.md) (the system as built) ·
 | 056 | Conversational replies: a plain first reply in the chat is the answer | UX | 010 | Accepted |
 | 057 | One-line installers served by the website; isolated install via uv, pipx or a private venv | UX | 010 | Accepted |
 | 058 | Docs website: multipage SPA from Markdown, rewrites on Vercel | UX | 010 | Accepted |
+| 059 | Keys pasted at setup are saved in `credentials.toml`; installers expose `trace` via a folder already on PATH | UX | 010 | Accepted (user feedback F-18) |
 
 ADR numbers reflect the order in which records were *written*. ADRs 019–028 document decisions
 that were made during Builds 001–003 and written up retroactively on 2026-11-25. The index orders
@@ -774,6 +775,28 @@ verification, security, evaluation, build log, decisions) and reference. Pages a
 dependency) with Vercel rewrites to `index.html`. *Trade-off:* client-rendered docs are less
 crawlable than prerendered HTML; acceptable for now.
 
+### ADR-059: Paste-and-save keys; `trace` exposed through a folder already on PATH
+*Accepted, Build 010 follow-up (F-18).*
+
+Live feedback: after installing, `trace` was "not recognized" in an already-open editor terminal
+(new PATH entries only reach new processes of a restarted app), and setting a key meant typing shell
+syntax (`$env: GEMINI_API_KEY` with a space failed). Both are now handled by Trace:
+
+- **Keys.** First-run setup uses a key already in the environment with no questions; otherwise it asks
+  provider and model (Enter accepts Gemini and the suggested model) and then for the key, read with
+  getpass and saved by `FileCredentialStore` in `~/.trace/credentials.toml` (0600, atomic). `/key`
+  adds or replaces it; a missing key is asked for at start. One tiny request verifies it; a rejected
+  pasted key is asked for once more. Resolution order stays environment first, then the saved key.
+  *Rejected for now:* the `keyring` package (more dependencies and platform backends; the protocol
+  allows adding it later).
+- **PATH.** Instead of only editing the user PATH (which reaches new processes only), the installers
+  put the launcher in a user-writable folder that is *already* on PATH: on Windows
+  `%LOCALAPPDATA%\Microsoft\WindowsApps` (on every Windows 10/11 user's PATH; pip's launcher holds
+  the absolute path of the venv's Python, so a copy works); on POSIX the first writable of
+  `~/.local/bin`, `~/bin`, `/opt/homebrew/bin`, `/usr/local/bin` that is on PATH. Only if none exists
+  is PATH edited (user PATH on Windows, shell rc files on POSIX), with a note that a new terminal is
+  needed. Rerunning the installer refreshes the copy.
+
 ---
 
 ## Rejected alternatives (summary)
@@ -819,6 +842,7 @@ Spec (human_feedback_protocol): *"Maintain a record of accepted and rejected fee
 | F-7 | 2026-11-25 | "Do not co-author it in commits" | **Accepted** | process rule: commits carry no co-author or attribution trailers |
 | F-8 | 2026-11-25 | "Move onto next phase" (after Build 002) | **Accepted** | Build 003 = Phase 3, the roadmap order (Phase 4 was recommended; the user chose the next phase) |
 | F-9 | 2026-11-25 | "Update architecture and decision md files with every phase and build detail" | **Accepted** | ADRs 019–028 written retroactively; docs kept current per build since |
+| F-18 | 2026-12-13 | "I don't want this to happen. It should be such that we type trace and it just works." (after `trace` was not recognized in an open terminal and `$env: GEMINI_API_KEY` failed) | **Accepted** | ADR-059 |
 | F-17 | 2026-12-11 | "Work on the user experience of Trace. Easier installation, a simpler command. Let the agent simply talk and work things out, with commands available as skills like Claude Code with a simple '/' and a list to choose from. Make usage easier. The site should be a multipage doc of how it was built, not just what it does; take inspiration from klaw-supervisor.vercel.app. Commit and make the site live." | **Accepted** | ADR-054..058; Build 010 |
 | F-16 | 2026-12-09 | "We do not need an individual tracebench. Evaluate over SWE-bench Lite with the official SWE harness; our own tasks and evaluation are not credible. Retire custom datasets, scoring engine, evaluator, reports and SQLite DB. Improve the agent thinking loop. Add a small integration that launches Trace on SWE-bench tasks and exports predictions in the official format." | **Accepted** | ADR-050..053; Build 009; `integrations/swebench/` |
 | F-15 | 2026-12-07 | "Trace stays a standalone product; build a separate developer-only trace-bench (TraceBench + SWE-bench) that runs Trace externally; separate agent and evaluator; no benchmarking in Trace; don't change the agent loop for it" | **Accepted** | ADR-047..049; Build 008; trace-bench repository |

@@ -25,11 +25,15 @@ The script installs Trace from GitHub into its own isolated environment, so it n
 |---|---|---|
 | `uv` | `uv tool install` | uv's tool directory |
 | `pipx` | `pipx install` | pipx's environment |
-| neither | creates a private virtual environment | `~/.trace/venv`, with a `trace` launcher in `~/.local/bin` (Windows: the venv's Scripts folder is added to your PATH) |
+| neither | creates a private virtual environment | `~/.trace/venv` |
 
-Without uv or pipx the installer shows its steps (`[1/3]`, `[2/3]`, `[3/3]`) and an overall percentage while pip downloads and installs about 60 packages. On a slow connection this takes a few minutes; let it reach `[3/3]`, which puts `trace` on your PATH. uv is much faster if you have it.
+Then it makes `trace` work immediately in every terminal, including ones that are already open: on Windows it copies the `trace` launcher into `%LOCALAPPDATA%\\Microsoft\\WindowsApps`, which is on every user's PATH; on macOS and Linux it links `trace` into a folder already on your PATH (`~/.local/bin`, `~/bin` or Homebrew's `bin`). Only if there is no such folder does it add `~/.local/bin` to your shell's startup files, and then you need a new terminal.
 
-If the launcher's folder isn't on your PATH yet, the installer tells you the line to add. On macOS and Linux, set `TRACE_BIN_DIR` to put the launcher somewhere else.
+Without uv or pipx the installer shows its steps (`[1/3]`, `[2/3]`, `[3/3]`) and an overall percentage while pip downloads and installs about 70 packages. On a slow connection this takes a few minutes. uv is much faster if you have it.
+
+On macOS and Linux, set `TRACE_BIN_DIR` to prefer another folder for the `trace` link. Set `TRACE_NO_MODIFY_PATH=1` to skip that step entirely.
+
+**Uninstall:** delete `~/.trace/venv` and the `trace` launcher the installer reported (Windows: `%LOCALAPPDATA%\\Microsoft\\WindowsApps\\trace.exe`). Delete `~/.trace` as well to remove settings, history and your saved key.
 
 Piping a script into a shell runs it with your permissions. You can read both scripts first: [install.sh](/install.sh) and [install.ps1](/install.ps1).
 

@@ -79,6 +79,15 @@ both enforce the project boundary.
 - **Verification can't be faked (ADR-029).** "Fixed" requires Trace's own passing test run after the
   last change.
 
+### Saved keys ✅ (Build 010)
+- A key pasted into the setup or `/key` is stored in `~/.trace/credentials.toml`: created 0600
+  (owner-only) on POSIX; on Windows it sits in the user's profile, which other standard users can't
+  read. Written atomically, never echoed while typing (getpass), never in `config.toml` (still
+  structurally secret-free, ADR-019) or history, redacted like any key, and scrubbed from the
+  environment of commands the agent runs. An environment variable still takes precedence.
+- Threat model unchanged from `~/.aws/credentials`-style files: anything running as the user can read
+  it. An OS keyring backend can replace it behind the `CredentialStore` protocol.
+
 ### Skills, chat input and the installer ✅ (Build 010)
 - A skill (`/fix`, or a Markdown file in `.trace/skills/` or `~/.trace/skills/`) is only text sent
   to the model, with the same trust as any file in the repository. It gets no extra tools or

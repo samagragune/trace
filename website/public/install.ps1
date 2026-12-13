@@ -5,12 +5,16 @@
 # Installs Trace from GitHub into its own isolated environment, using the first of:
 #   1. uv     (uv tool install)
 #   2. pipx   (pipx install)
-#   3. a private virtual environment in %USERPROFILE%\.trace\venv, with its Scripts folder added
-#      to your user PATH
-# Needs Python 3.11 or newer and git. Rerun it to update. Read it first if you like: it is short.
+#   3. a private virtual environment in %USERPROFILE%\.trace\venv
+# then copies the `trace` launcher into %LOCALAPPDATA%\Microsoft\WindowsApps (already on every
+# user's PATH), so `trace` works at once in every terminal, including ones already open.
+# Needs Python 3.11 or newer and git. Rerun it to update. Read it first if you like.
+#
+# Uninstall: delete %USERPROFILE%\.trace\venv and %LOCALAPPDATA%\Microsoft\WindowsApps\trace.exe
+# (and %USERPROFILE%\.trace for settings, history and the saved key).
 #
 # Environment overrides: TRACE_SOURCE (what to install), TRACE_HOME (default %USERPROFILE%\.trace),
-# TRACE_NO_MODIFY_PATH=1 (don't touch your user PATH).
+# TRACE_NO_MODIFY_PATH=1 (don't copy the launcher or touch PATH).
 
 # Run in a child scope: `iex` would otherwise change the caller's session settings.
 & {
@@ -117,6 +121,7 @@ if (Get-Command uv -ErrorAction SilentlyContinue) {
     uv tool install --force --python '>=3.11' "trace-agent @ $Source"
     if ($LASTEXITCODE -ne 0) { Fail 'uv tool install failed (see above).' }
     $Method = 'uv'
+    $BinDir = "$(uv tool dir --bin)".Trim()
 } else {
     $py = Find-Python
     if (-not $py) {
@@ -127,6 +132,7 @@ if (Get-Command uv -ErrorAction SilentlyContinue) {
         pipx install --force --python $py $Source
         if ($LASTEXITCODE -ne 0) { Fail 'pipx install failed (see above).' }
         $Method = 'pipx'
+        $BinDir = "$(pipx environment --value PIPX_BIN_DIR)".Trim()
     } else {
         Say "[1/3] creating an environment in $VenvDir"
         & $py -m venv $VenvDir
@@ -135,29 +141,50 @@ if (Get-Command uv -ErrorAction SilentlyContinue) {
         $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
         & $venvPy -m pip install --quiet --upgrade --disable-pip-version-check pip 2>&1 | Out-Null
         $ErrorActionPreference = $eap
-        Say '[2/3] installing Trace and its dependencies (about 60 packages; a few minutes on a slow connection)'
+        Say '[2/3] installing Trace and its dependencies (about 70 packages; a few minutes on a slow connection)'
         Install-WithProgress $venvPy $Source
-        Say '[3/3] putting trace on your PATH'
-        $scripts = Join-Path $VenvDir 'Scripts'
-        $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-        if (-not $env:TRACE_NO_MODIFY_PATH -and -not (($userPath -split ';') -contains $scripts)) {
-            [Environment]::SetEnvironmentVariable('Path', ($(if ($userPath) { "$userPath;" } else { '' }) + $scripts), 'User')
-            Say "added $scripts to your user PATH"
-        }
-        $env:Path = "$env:Path;$scripts"
+        Say '[3/3] making the trace command available'
         $Method = 'venv'
+        $BinDir = Join-Path $VenvDir 'Scripts'
+    }
+}
+
+# Make `trace` work in every terminal right away, including ones that are already open (VS Code,
+# Cursor, Windows Terminal tabs keep the PATH they started with). Copy the launcher into a folder
+# that is already on this session's PATH and belongs to the user; %LOCALAPPDATA%\Microsoft\WindowsApps
+# is on every Windows 10/11 user's PATH. The launcher holds the absolute path of Trace's own Python,
+# so a copy works anywhere. Fallback: add the install folder to the user PATH (new terminals only).
+$exe = Join-Path $BinDir 'trace.exe'
+if (-not (Test-Path $exe)) { Fail "the install finished but $exe is missing." }
+$exposed = $null
+if (-not $env:TRACE_NO_MODIFY_PATH) {
+    $onPath = @($env:Path -split ';' | Where-Object { $_ } | ForEach-Object { $_.TrimEnd('\') })
+    $candidates = @((Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps')) + @($onPath | Where-Object {
+        $_ -like "$HOME\*" -and $_ -notlike '*\WinGet\Packages\*' -and $_ -notlike '*\node_modules*'
+    })
+    foreach ($dir in $candidates) {
+        if ($onPath -notcontains $dir.TrimEnd('\')) { continue }
+        if ($dir.TrimEnd('\') -eq $BinDir.TrimEnd('\')) { $exposed = $dir; break }
+        try {
+            Copy-Item $exe (Join-Path $dir 'trace.exe') -Force -ErrorAction Stop
+            $exposed = $dir; break
+        } catch { }
+    }
+    if (-not $exposed) {
+        $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+        if (-not (($userPath -split ';') -contains $BinDir)) {
+            [Environment]::SetEnvironmentVariable('Path', ($(if ($userPath) { "$userPath;" } else { '' }) + $BinDir), 'User')
+        }
+        $env:Path = "$env:Path;$BinDir"
     }
 }
 
 Say "installed ($Method)"
-if (Get-Command trace -ErrorAction SilentlyContinue) {
-    Say "ready ($(trace --version)). cd into your project folder and run: trace"
-    if ($Method -eq 'venv') {
-        Say 'other terminals: open a new one. Terminals inside VS Code, Cursor or an already-open Windows Terminal'
-        Say 'keep the old PATH until you fully restart that app, or run in them:'
-        Write-Host '  $env:Path = [Environment]::GetEnvironmentVariable(''Path'',''Machine'') + '';'' + [Environment]::GetEnvironmentVariable(''Path'',''User'')' -ForegroundColor Gray
-    }
+$version = & $exe --version
+Write-Host ''
+if ($exposed -or $env:TRACE_NO_MODIFY_PATH) {
+    Say "$version is ready. In any terminal, go to your project and type:  trace"
 } else {
-    Say 'open a new terminal so PATH updates, then run: trace'
+    Say "$version is ready in this terminal. Other terminals: open a new one, then type:  trace"
 }
 }

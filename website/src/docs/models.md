@@ -46,12 +46,15 @@ Most of Trace's live testing so far used `gemini-3.5-flash-lite` and `gemini-3-f
 
 ## Keys
 
-Keys come from environment variables. For a profile, Trace looks in this order:
+The easy way: run `trace` and paste the key when it asks (or type `/key` in the chat to add or replace one). It is saved in `~/.trace/credentials.toml`, a file only you can read, separate from `config.toml`.
+
+For a profile, Trace looks in this order:
 
 1. the variable named by the profile's `api_key_env`, if set;
-2. the provider's usual variable (`GEMINI_API_KEY` and so on).
+2. the provider's usual variable (`GEMINI_API_KEY` and so on);
+3. the key you pasted (`~/.trace/credentials.toml`).
 
-Keys are never written to `config.toml` or history, are redacted from all output, and are removed from the environment of every command the agent runs. Trace does not load `.env` files automatically, because that would also read the secrets of the project you're debugging. Storing keys in the OS keyring is planned.
+So an environment variable, if you set one, wins over a saved key. Keys are never written to `config.toml` or history, are redacted from all output, and are removed from the environment of every command the agent runs. Trace does not load `.env` files automatically, because that would also read the secrets of the project you're debugging. An OS keyring backend is planned.
 
 ## Errors and retries
 

@@ -25,7 +25,9 @@ def resolve_provider_settings(
     name, profile = config.get_profile(profile_name)
     credential = resolve_credential(name, profile, store, environ)
     if credential.source is CredentialSource.MISSING:
-        hint = f"set the {credential.env_var} environment variable" if credential.env_var else "store a key"
+        hint = "run `trace` and paste it when asked (or type /key in the chat)" + (
+            f", or set {credential.env_var}" if credential.env_var else ""
+        )
         raise MissingCredentialError(
             f"profile '{name}' ({profile.spec().display_name}) needs an API key: {hint}.",
             provider=profile.provider,

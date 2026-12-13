@@ -5,6 +5,14 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+### Added (Build 010, follow-up)
+- First-run setup asks for the key and saves it (`~/.trace/credentials.toml`, owner-only; never in
+  `config.toml`); a key already in the environment is used with no questions; `/key` adds or replaces
+  one; a missing key is asked for at start instead of failing later. No shell commands needed.
+- Installers make `trace` work immediately in every terminal, including already-open ones: the
+  launcher goes into a folder already on PATH (`%LOCALAPPDATA%\Microsoft\WindowsApps` on Windows).
+- Installer progress: steps and an overall percentage (download, then install), naming the slow step.
+
 ### Added (Build 010)
 - One-line installers: `curl -fsSL https://trace-debugger.vercel.app/install.sh | sh` and
   `irm https://trace-debugger.vercel.app/install.ps1 | iex` (uv, else pipx, else a private venv).

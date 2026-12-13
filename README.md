@@ -23,7 +23,8 @@ irm https://trace-debugger.vercel.app/install.ps1 | iex
 ```
 
 The installer needs Python 3.11+ and git. It installs Trace from GitHub into its own environment
-(with `uv` if you have it, else `pipx`, else a private venv in `~/.trace/venv`). Rerun it to update.
+(with `uv` if you have it, else `pipx`, else a private venv in `~/.trace/venv`) and makes `trace` work
+at once in every terminal, including ones already open. Rerun it to update.
 Prefer to do it yourself: `pipx install git+https://github.com/samagragune/trace`. Not on PyPI yet.
 From a clone, for development: `pip install -e ".[dev]"`.
 
@@ -31,7 +32,7 @@ From a clone, for development: `pip install -e ".[dev]"`.
 
 ```bash
 cd my-project
-trace                              # first run: pick a provider and model, check the key; then chat
+trace                              # first run: Enter, Enter, paste your key; then chat
 ```
 
 Then just type. Describe what's broken ("checkout fails for gold customers with ValueError") and

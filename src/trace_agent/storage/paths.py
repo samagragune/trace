@@ -30,6 +30,10 @@ class TracePaths:
         return self.home / "config.toml"
 
     @property
+    def credentials_file(self) -> Path:
+        return self.home / "credentials.toml"
+
+    @property
     def database(self) -> Path:
         return self.home / "history.db"
 

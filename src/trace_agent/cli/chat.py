@@ -20,6 +20,7 @@ so the whole conversation is testable without a terminal or a model.
 from __future__ import annotations
 
 import difflib
+import os
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -41,7 +42,13 @@ from trace_agent.providers.registry import DEFAULT_PROVIDERS
 from trace_agent.safety.permissions import ExecutionMode
 from trace_agent.storage.config import ProviderProfile, TraceConfig
 from trace_agent.storage.config_store import ConfigStore
-from trace_agent.storage.credentials import CredentialSource, resolve_credential
+from trace_agent.storage.credentials import (
+    CredentialSource,
+    CredentialStore,
+    FileCredentialStore,
+    looks_like_api_key,
+    resolve_credential,
+)
 from trace_agent.storage.paths import TracePaths
 
 BRAND = "#FFF44F"  # lemon yellow (shared with the website)
@@ -70,6 +77,7 @@ COMMANDS: tuple[tuple[str, tuple[str, ...], str, str], ...] = (
     ("scan", (), "[report]", "find bugs on your own; fixes proven ones unless 'report'"),
     ("history", (), "", "recent tasks"),
     ("skills", (), "", "list skills and where custom skills live"),
+    ("key", (), "", "paste or replace the API key for the current model"),
     ("verbose", (), "", "toggle showing model text, tool output and diffs"),
     ("clear", (), "", "forget earlier turns (start a fresh conversation)"),
     ("exit", ("quit", "q"), "", "leave (Ctrl-D works too; Ctrl-C cancels a running task)"),
@@ -139,11 +147,15 @@ class ChatSession:
         run_fn: RunFn | None = None,
         approver_factory: Callable[[], Approver] | None = None,
         home: Path | None = None,
+        secret_input_fn: InputFn | None = None,
+        credentials: CredentialStore | None = None,
     ) -> None:
         self.console = console
         self.store = store
         self.project_root = project_root.resolve()
         self.home = home or TracePaths.from_env().home
+        self.credentials: CredentialStore = credentials or FileCredentialStore(self.home / "credentials.toml")
+        self._secret_input_override = secret_input_fn
         self._input_override = input_fn
         self.input_fn: InputFn = input_fn or (lambda prompt: console.input(prompt))
         self.skills: dict[str, Skill] = {}
@@ -172,6 +184,9 @@ class ChatSession:
             if terminal is not None:
                 self.input_fn = terminal
         if self.config.active_profile is None and not self._setup_wizard():
+            return 1
+        self._repair_key_in_model_field()
+        if not self._ensure_key():
             return 1
         self._welcome()
         while True:
@@ -230,20 +245,25 @@ class ChatSession:
         }[mode]
         return f"[bold]{mode.value}[/bold] [dim]({meaning})[/dim]"
 
-    @staticmethod
-    def _key_text(name: str, profile: ProviderProfile) -> str:
-        resolved = resolve_credential(name, profile, store=None)
+    def _key_text(self, name: str, profile: ProviderProfile) -> str:
+        resolved = resolve_credential(name, profile, store=self.credentials)
         return {
             CredentialSource.ENVIRONMENT: f"[green]found[/green] [dim]({resolved.env_var})[/dim]",
-            CredentialSource.STORE: "[green]found[/green] [dim](credential store)[/dim]",
+            CredentialSource.STORE: "[green]saved[/green] [dim](/key to change it)[/dim]",
             CredentialSource.NOT_REQUIRED: "not needed",
             CredentialSource.ABSENT_OPTIONAL: "none (optional)",
-            CredentialSource.MISSING: f"[red]missing[/red] [dim](set {resolved.env_var})[/dim]",
+            CredentialSource.MISSING: "[red]missing[/red] [dim](type /key to add it)[/dim]",
         }[resolved.source]
 
     # ------------------------------------------------------------------ first-run setup
 
     def _setup_wizard(self) -> bool:
+        """First run: pick a model and get a key in, with as few questions as possible.
+
+        A key already present (environment variable or saved earlier) picks its provider and the
+        suggested model with no questions. Otherwise: provider (Enter = Gemini), model (Enter =
+        suggested), then paste the key; it is saved, never shown, and tested with one tiny request.
+        """
         c = self.console
         c.print(Panel(
             f"[bold {BRAND}]Welcome to Trace[/bold {BRAND}]\n"
@@ -251,11 +271,20 @@ class ChatSession:
             border_style=BRAND,
         ))
         specs = list(DEFAULT_PROVIDERS)
+        for spec in specs:  # a key that is already there decides everything
+            if spec.api_key.value == "required" and (
+                (spec.api_key_env and os.environ.get(spec.api_key_env, "").strip()) or self.credentials.get(spec.id)
+            ):
+                model = spec.suggested_models[0] if spec.suggested_models else ""
+                where = spec.api_key_env if os.environ.get(spec.api_key_env or "", "").strip() else "saved earlier"
+                c.print(f"Found your {escape(spec.display_name)} key ({escape(where)}). Using [bold]{escape(model)}[/bold].")
+                return self._save_profile(spec, ProviderProfile(provider=spec.id, model=model)) and self._verify(spec.id)
+
         for i, spec in enumerate(specs, start=1):
             key = {"required": "API key", "optional": "key optional", "none": "no key, runs locally"}[spec.api_key.value]
             c.print(f"  [bold]{i}[/bold]. {escape(spec.display_name)} [dim]({key})[/dim]")
         try:
-            choice = self._ask(f"Provider [1-{len(specs)}]", default="1")
+            choice = self._ask(f"Provider [1-{len(specs)}], Enter for 1", default="1")
             index = int(choice) - 1
             if not 0 <= index < len(specs):
                 raise ValueError
@@ -267,7 +296,11 @@ class ChatSession:
         spec = specs[index]
         try:
             default_model = spec.suggested_models[0] if spec.suggested_models else ""
-            model = self._ask("Model", default=default_model)
+            model = self._ask("Model, Enter for the suggested one", default=default_model)
+            if looks_like_api_key(model):  # a key pasted one prompt too early: use it as the key
+                self.credentials.set(spec.id, model)
+                c.print(f"That looks like your API key, so I saved it as the key and will use [bold]{escape(default_model)}[/bold].")
+                model = default_model
             base_url = self._ask("Endpoint URL (e.g. http://localhost:1234/v1)") if spec.base_url_required else None
             profile = ProviderProfile(provider=spec.id, model=model, base_url=base_url or None)
         except (EOFError, KeyboardInterrupt):
@@ -275,28 +308,89 @@ class ChatSession:
         except ValueError as exc:
             c.print(f"[red]That configuration isn't valid: {escape(str(exc).splitlines()[0])}[/red]")
             return False
-        name = spec.id
-        self.config = self.config.with_profile(name, profile, activate=True)
-        self.store.path.parent.mkdir(parents=True, exist_ok=True)
-        self.store.save(self.config)
-        c.print(f"[green]Saved[/green] profile [bold]{escape(name)}[/bold] to {escape(str(self.store.path))}", soft_wrap=True)
+        return self._save_profile(spec, profile) and self._ensure_key() and self._verify(spec.id)
 
-        resolved = resolve_credential(name, profile, store=None)
-        if resolved.source is CredentialSource.MISSING:
-            c.print(
-                f"\n[yellow]No API key found.[/yellow] Set it in your shell, then run `trace` again:\n"
-                f"  PowerShell:  $env:{resolved.env_var} = \"your-key\"\n"
-                f"  bash/zsh:    export {resolved.env_var}=your-key\n"
-                + (f"  Get a key:   {spec.docs_url}" if spec.docs_url else ""),
+    def _repair_key_in_model_field(self) -> None:
+        """Earlier setups could save a key pasted at the "Model" prompt as the model name (found
+        live). Move it to the credential store, where keys belong, and restore a real model."""
+        changed = False
+        for name, profile in list(self.config.profiles.items()):
+            if not looks_like_api_key(profile.model):
+                continue
+            spec = profile.spec()
+            if not self.credentials.get(name):
+                self.credentials.set(name, profile.model)
+            model = spec.suggested_models[0] if spec.suggested_models else "default"
+            self.config = self.config.with_profile(
+                name, profile.model_copy(update={"model": model}), activate=name == self.config.active_profile
+            )
+            changed = True
+            self.console.print(
+                f"[yellow]Fixed your setup:[/yellow] an API key had been saved as the model name for "
+                f"{escape(spec.display_name)}. It's now stored as the key, and the model is "
+                f"[bold]{escape(model)}[/bold].",
                 soft_wrap=True,
             )
+        if changed:
+            self.store.save(self.config)
+
+    def _save_profile(self, spec, profile: ProviderProfile) -> bool:  # noqa: ANN001
+        self.config = self.config.with_profile(spec.id, profile, activate=True)
+        self.store.path.parent.mkdir(parents=True, exist_ok=True)
+        self.store.save(self.config)
+        return True
+
+    def _ensure_key(self) -> bool:
+        """If the active profile needs a key and none is set, ask for it right here."""
+        name, profile = self.config.get_profile(self.profile)
+        if resolve_credential(name, profile, store=self.credentials).source is not CredentialSource.MISSING:
+            return True
+        return self._ask_for_key(name, profile)
+
+    def _ask_for_key(self, name: str, profile: ProviderProfile) -> bool:
+        c = self.console
+        spec = profile.spec()
+        c.print(f"\nTrace needs your {escape(spec.display_name)} API key.", soft_wrap=True)
+        if spec.docs_url:
+            c.print(f"Get one here (free): [bold]{escape(spec.docs_url)}[/bold]", soft_wrap=True)
+        try:
+            key = self._secret_input("Paste it and press Enter (it won't be shown): ").strip().strip("\"'")
+        except (EOFError, KeyboardInterrupt):
             return False
-        if True:  # always offer a live check: it catches wrong model names and unreachable endpoints
-            try:
-                if self._ask("Send one tiny test request now? [y/n]", default="y").lower().startswith("y"):
-                    self._connection_test()
-            except (EOFError, KeyboardInterrupt):
-                return False
+        if not key:
+            c.print("No key entered. Run `trace` again when you have one.")
+            return False
+        self.credentials.set(name, key)
+        c.print(f"[green]Saved.[/green] [dim]Stored for you in {escape(str(getattr(self.credentials, 'path', 'the credential store')))}; "
+                "type /key in the chat to change it.[/dim]", soft_wrap=True)
+        return True
+
+    def _secret_input(self, prompt: str) -> str:
+        if self._secret_input_override is not None:
+            return self._secret_input_override(prompt)
+        if self._input_override is None and sys.stdin.isatty():
+            import getpass
+
+            return getpass.getpass(prompt)
+        return self.input_fn(prompt)
+
+    def _verify(self, name: str) -> bool:
+        """One tiny request, so a wrong key or model shows up now, not in the middle of a task.
+
+        A rejected key that the user pasted is asked for once more. Either way the chat opens:
+        /status and /key are there to fix the rest.
+        """
+        from trace_agent.providers.errors import MissingCredentialError, ProviderAuthError
+
+        ok, error = self._connection_test()
+        if ok or not isinstance(error, ProviderAuthError) or isinstance(error, MissingCredentialError):
+            return True
+        profile_name, profile = self.config.get_profile(self.profile)
+        if self.credentials.get(profile_name):
+            self.console.print("That key was rejected. Let's try once more.")
+            self.credentials.delete(profile_name)
+            if self._ask_for_key(profile_name, profile):
+                self._connection_test()
         return True
 
     def _ask(self, label: str, default: str = "") -> str:
@@ -304,18 +398,19 @@ class ChatSession:
         answer = self.input_fn(f"{label}{suffix}: ").strip()
         return answer or default
 
-    def _connection_test(self) -> None:
+    def _connection_test(self) -> tuple[bool, Exception | None]:
         from trace_agent.cli.session import build_provider
         from trace_agent.providers.errors import ProviderError
 
         try:
-            provider = build_provider(self.config, profile=self.profile)
-            with self.console.status("contacting the model"):
+            provider = build_provider(self.config, profile=self.profile, store=self.credentials)
+            with self.console.status("checking the connection to the model"):
                 provider.check_connection()
         except (TraceError, ProviderError) as exc:
             self.console.print(f"[red]Connection test failed:[/red] {escape(str(exc))}", soft_wrap=True)
-            return
-        self.console.print("[green]Connection OK.[/green]")
+            return False, exc
+        self.console.print("[green]Connected.[/green]")
+        return True, None
 
     # ------------------------------------------------------------------ chat
 
@@ -363,6 +458,12 @@ class ChatSession:
             self._print_help()
         elif name == "/skills":
             self._print_skills()
+        elif name == "/key":
+            profile_name, profile = self.config.get_profile(self.profile)
+            if profile.spec().api_key.value == "none":
+                c.print(f"{escape(profile.spec().display_name)} doesn't use a key.")
+            elif self._ask_for_key(profile_name, profile):
+                self._connection_test()
         elif name == "/mode":
             if args:
                 try:

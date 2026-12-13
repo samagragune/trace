@@ -15,6 +15,7 @@ from trace_agent.providers.scripted import ScriptedProvider, tool_call_response
 from trace_agent.safety.permissions import ExecutionMode
 from trace_agent.storage.config import ProviderProfile, TraceConfig
 from trace_agent.storage.config_store import ConfigStore
+from trace_agent.storage.credentials import InMemoryCredentialStore
 from trace_agent.storage.paths import TracePaths
 
 
@@ -51,7 +52,8 @@ class Harness:
             return run_task(*args, **kwargs, provider=self.provider)
 
         self.chat = ChatSession(self.console, store, project, input_fn=self._input, run_fn=run_fn,
-                                approver_factory=DenyAllApprover)
+                                approver_factory=DenyAllApprover,
+                                credentials=InMemoryCredentialStore({"gem": "k" * 30}))
 
     def _input(self, prompt: str) -> str:
         if not self.lines:
@@ -138,26 +140,50 @@ def test_errors_are_shown_and_the_chat_continues(store, project):
     assert h.text.count("provider_unavailable") == 2  # both failures reported, the session kept going
 
 
-def test_first_run_setup_creates_a_profile(project, monkeypatch):
-    monkeypatch.setenv("GROQ_API_KEY", "g" * 30)
+def _wizard(project, lines, credentials, monkeypatch):
     store = ConfigStore(TracePaths.from_env().config_file)
     tested = []
-    monkeypatch.setattr(ChatSession, "_connection_test", lambda self: tested.append(True))
-    h = Harness(store, project, ["2", "", "y", "/exit"])  # Groq, default model, run the test
+    monkeypatch.setattr(ChatSession, "_connection_test", lambda self: (tested.append(True), (True, None))[1])
+    h = Harness(store, project, lines)
+    h.chat.credentials = credentials
+    return h, store, tested
+
+
+def test_first_run_setup_uses_a_key_that_is_already_set(project, monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "g" * 30)
+    h, store, tested = _wizard(project, ["/exit"], InMemoryCredentialStore(), monkeypatch)
     assert h.run() == 0
     config = store.load()
-    assert config.active_profile == "groq"
-    assert config.profiles["groq"].model == "llama-3.3-70b-versatile"
-    assert tested == [True]
-    assert "Welcome to Trace" in h.text and "Saved" in h.text
+    assert config.active_profile == "groq" and config.profiles["groq"].model == "llama-3.3-70b-versatile"
+    assert tested == [True]  # tested automatically, no questions asked
+    assert "Found your Groq key (GROQ_API_KEY)" in h.text
 
 
-def test_first_run_setup_explains_a_missing_key(project):
-    store = ConfigStore(TracePaths.from_env().config_file)
-    h = Harness(store, project, ["1", ""])  # Gemini, default model; no GEMINI_API_KEY in the test env
-    assert h.run() == 1
-    assert "No API key found" in h.text and "$env:GEMINI_API_KEY" in h.text and "export GEMINI_API_KEY" in h.text
-    assert store.load().active_profile == "gemini"  # the profile is kept; only the key is missing
+def test_first_run_setup_asks_for_the_key_and_saves_it(project, monkeypatch):
+    creds = InMemoryCredentialStore()
+    h, store, tested = _wizard(project, ["", "", "AIza-pasted-key", "/exit"], creds, monkeypatch)  # Enter, Enter, key
+    assert h.run() == 0
+    assert store.load().active_profile == "gemini" and store.load().profiles["gemini"].model == "gemini-3.5-flash-lite"
+    assert creds.get("gemini") == "AIza-pasted-key" and tested == [True]
+    assert "needs your Google Gemini API key" in h.text and "Saved." in h.text
+    assert "AIza-pasted-key" not in h.text  # never echoed
+    assert "$env:" not in h.text  # no shell instructions
+
+
+def test_first_run_setup_without_a_key_stops_politely(project, monkeypatch):
+    h, store, _ = _wizard(project, ["1", "", ""], InMemoryCredentialStore(), monkeypatch)
+    assert h.run() == 1 and "No key entered" in h.text
+    assert store.load().active_profile == "gemini"  # the profile is kept; next run asks for the key only
+
+
+def test_missing_key_is_asked_for_at_start_and_key_command_replaces_it(store, project, monkeypatch):
+    creds = InMemoryCredentialStore()
+    monkeypatch.setattr(ChatSession, "_connection_test", lambda self: (True, None))
+    h = Harness(store, project, ["first-key", "/key", "second-key", "/exit"])
+    h.chat.credentials = creds
+    assert h.run() == 0
+    assert creds.get("gem") == "second-key"
+    assert "api key" in h.text and "saved" in h.text
 
 
 def test_first_run_setup_rejects_bad_choice(project):

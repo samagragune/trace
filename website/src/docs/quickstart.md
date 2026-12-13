@@ -14,33 +14,23 @@ curl -fsSL https://trace-debugger.vercel.app/install.sh | sh
 irm https://trace-debugger.vercel.app/install.ps1 | iex
 ```
 
-The installer puts Trace in its own isolated environment and makes the `trace` command available (if a folder needs adding to your PATH, it says so). Other ways to install are on the [Install](/docs/install) page.
+The installer puts Trace in its own isolated environment and makes the `trace` command work right away, in every terminal, including ones that are already open. Other ways to install are on the [Install](/docs/install) page.
 
-## 2. Get a model key
+## 2. Have a model key ready
 
-Trace works with Google Gemini, Groq, OpenRouter, Ollama and any OpenAI-compatible server. Pick one:
+Trace works with Google Gemini, Groq, OpenRouter, Ollama and any OpenAI-compatible server. Gemini is the default and has a free tier: get a key from [Google AI Studio](https://ai.google.dev/gemini-api/docs/api-key). With Ollama you need no key at all.
 
-| Provider | Key | Get started |
-|---|---|---|
-| Google Gemini | `GEMINI_API_KEY` | a key from Google AI Studio |
-| Groq | `GROQ_API_KEY` | a key from the Groq console |
-| OpenRouter | `OPENROUTER_API_KEY` | a key from openrouter.ai |
-| Ollama | none | a local model, e.g. `ollama pull qwen2.5-coder:7b` |
-
-Keys are read from environment variables. Set one in your shell:
-
-```bash
-export GEMINI_API_KEY=...          # PowerShell: $env:GEMINI_API_KEY = "..."
-```
+You don't set anything up in your shell: Trace asks for the key the first time you run it.
 
 ## 3. Run `trace` in your project
 
+Open a terminal in the folder of the code you want help with (or `cd` into it) and type:
+
 ```bash
-cd my-project
 trace
 ```
 
-The first time, a short guided setup asks for your provider and model, checks that your key is found, and offers to send one tiny test request. Then you get a chat prompt:
+The first time, setup asks two questions (press Enter to accept Gemini and the suggested model), then asks you to paste your key. The key isn't shown, is saved to `~/.trace/credentials.toml`, and is checked with one tiny request. If a key is already in your environment (for example `GEMINI_API_KEY`), Trace uses it and asks nothing. Then you get a chat prompt:
 
 ```text
 trace > the checkout test fails with ValueError: order total cannot be negative

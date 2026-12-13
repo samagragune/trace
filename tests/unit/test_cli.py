@@ -31,7 +31,8 @@ def test_bare_trace_without_config_starts_setup():
     assert result.exit_code == 1
 
 
-def test_bare_trace_with_config_opens_session_and_exits_on_empty_input():
+def test_bare_trace_with_config_opens_session_and_exits_on_empty_input(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "k" * 30)
     runner.invoke(app, ["config", "set-profile", "g", "-p", "gemini", "-m", "gemini-2.5-flash"])
     result = runner.invoke(app, [], input="\n")
     assert result.exit_code == 0

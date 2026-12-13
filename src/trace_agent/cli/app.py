@@ -84,16 +84,17 @@ def _parse_option(raw: str) -> tuple[str, Any]:
 
 _CREDENTIAL_LABEL = {
     CredentialSource.ENVIRONMENT: "[green]found in environment[/green] ({env})",
-    CredentialSource.STORE: "[green]found in credential store[/green]",
+    CredentialSource.STORE: "[green]saved[/green] (~/.trace/credentials.toml)",
     CredentialSource.NOT_REQUIRED: "not required",
     CredentialSource.ABSENT_OPTIONAL: "none (optional for this provider)",
-    CredentialSource.MISSING: "[red]missing[/red] (set {env})",
+    CredentialSource.MISSING: "[red]missing[/red] (run `trace` and paste it, or set {env})",
 }
 
 
 def _credential_text(name: str, profile: ProviderProfile) -> str:
-    # Phase 0 has no persistent credential store yet; only the environment is consulted.
-    resolved = resolve_credential(name, profile, store=None)
+    from trace_agent.storage.credentials import default_store
+
+    resolved = resolve_credential(name, profile, store=default_store())
     return _CREDENTIAL_LABEL[resolved.source].format(env=resolved.env_var or "an API key")
 
 
@@ -397,6 +398,11 @@ def config_set_profile(
     activate: Annotated[bool, typer.Option(help="Make this the active profile.")] = True,
 ) -> None:
     """Create or replace a provider profile."""
+    from trace_agent.storage.credentials import looks_like_api_key
+
+    if looks_like_api_key(model):
+        raise _fail("That looks like an API key, not a model name. Don't put keys in the config: "
+                    "run `trace` and paste the key when asked (or /key in the chat).")
     options = dict(_parse_option(raw) for raw in option or [])
     store = _store()
     config = _load(store)

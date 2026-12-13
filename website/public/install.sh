@@ -6,12 +6,18 @@
 # Installs Trace from GitHub into its own isolated environment, using the first of:
 #   1. uv     (uv tool install)
 #   2. pipx   (pipx install)
-#   3. a private virtual environment in ~/.trace/venv, with a `trace` launcher in ~/.local/bin
-# Needs Python 3.11 or newer. Rerun it to update. Read it first if you like: it is short.
+#   3. a private virtual environment in ~/.trace/venv
+# then links `trace` into a folder that is already on your PATH (~/.local/bin, ~/bin, Homebrew's
+# bin...), so it works at once. Only if none is writable does it add ~/.local/bin to your shell files.
+# Needs Python 3.11 or newer and git. Rerun it to update. Read it first if you like.
+#
+# Uninstall: rm -rf ~/.trace/venv and the `trace` link it reports (rm -rf ~/.trace for settings,
+# history and the saved key).
 #
 # Environment overrides:
-#   TRACE_SOURCE   what to install (default: git+https://github.com/samagragune/trace)
-#   TRACE_BIN_DIR  where the launcher goes for the venv method (default: ~/.local/bin)
+#   TRACE_SOURCE          what to install (default: git+https://github.com/samagragune/trace)
+#   TRACE_BIN_DIR         preferred folder for the `trace` link (default: ~/.local/bin)
+#   TRACE_NO_MODIFY_PATH  set to 1 to skip linking and shell-file edits
 
 set -eu
 
@@ -99,33 +105,52 @@ if command -v uv >/dev/null 2>&1; then
     say "installing with uv"
     uv tool install --force --python ">=3.11" "trace-agent @ $SOURCE"
     METHOD="uv"
+    EXE="$(uv tool dir --bin)/trace"
 else
     PYTHON="$(find_python)" || fail "Python 3.11 or newer was not found. Install it (https://www.python.org/downloads/) or install uv (https://docs.astral.sh/uv/), then run this again."
     if command -v pipx >/dev/null 2>&1; then
         say "installing with pipx ($("$PYTHON" --version))"
         pipx install --force --python "$PYTHON" "$SOURCE"
         METHOD="pipx"
+        EXE="$(pipx environment --value PIPX_BIN_DIR)/trace"
     else
         say "[1/3] creating an environment in $VENV_DIR ($("$PYTHON" --version))"
         "$PYTHON" -m venv "$VENV_DIR" || fail "could not create a virtual environment (on Debian/Ubuntu: sudo apt install python3-venv)"
         "$VENV_DIR/bin/python" -m pip install --quiet --upgrade --disable-pip-version-check pip >/dev/null 2>&1 || true
-        say "[2/3] installing Trace and its dependencies (about 60 packages; a few minutes on a slow connection)"
+        say "[2/3] installing Trace and its dependencies (about 70 packages; a few minutes on a slow connection)"
         install_with_progress "$VENV_DIR/bin/python" "$SOURCE"
-        say "[3/3] linking trace into $BIN_DIR"
-        mkdir -p "$BIN_DIR"
-        ln -sf "$VENV_DIR/bin/trace" "$BIN_DIR/trace"
+        say "[3/3] making the trace command available"
         METHOD="venv"
+        EXE="$VENV_DIR/bin/trace"
+    fi
+fi
+[ -x "$EXE" ] || fail "the install finished but $EXE is missing"
+
+# Make `trace` work at once in the terminal that ran this (and any other), without editing shell
+# files: link it into a folder that is already on PATH and writable by you. Only if there is none,
+# use ~/.local/bin (or TRACE_BIN_DIR) and add it to your shell's startup file.
+on_path() { case ":$PATH:" in *":$1:"*) return 0 ;; esac; return 1; }
+LINKED=""
+if [ -z "${TRACE_NO_MODIFY_PATH:-}" ]; then
+    for dir in ${TRACE_BIN_DIR:-} "$HOME/.local/bin" "$HOME/bin" /opt/homebrew/bin /usr/local/bin; do
+        [ -n "$dir" ] && on_path "$dir" && [ -d "$dir" ] && [ -w "$dir" ] || continue
+        if [ "$dir/trace" = "$EXE" ] || ln -sf "$EXE" "$dir/trace" 2>/dev/null; then LINKED="$dir"; break; fi
+    done
+    if [ -z "$LINKED" ]; then
+        mkdir -p "$BIN_DIR" && ln -sf "$EXE" "$BIN_DIR/trace"
+        line="export PATH=\"$BIN_DIR:\$PATH\""
+        for rc in "$HOME/.zshrc" "$HOME/.bashrc" "$HOME/.profile"; do
+            [ -f "$rc" ] || [ "$rc" = "$HOME/.profile" ] || continue
+            grep -qsF "$line" "$rc" || printf '\n# added by the Trace installer\n%s\n' "$line" >>"$rc"
+        done
     fi
 fi
 
 say "installed ($METHOD)"
-if command -v trace >/dev/null 2>&1 && trace --version >/dev/null 2>&1; then
-    say "ready ($(trace --version)). Open a project folder and run: trace"
+VERSION="$("$EXE" --version 2>/dev/null || echo trace)"
+echo
+if [ -n "$LINKED" ] || [ -n "${TRACE_NO_MODIFY_PATH:-}" ]; then
+    say "$VERSION is ready. Go to your project and type:  trace"
 else
-    case "$METHOD" in
-        venv) DIR="$BIN_DIR" ;;
-        *) DIR="$HOME/.local/bin" ;;
-    esac
-    say "add $DIR to your PATH, open a new terminal, then run: trace"
-    say "  e.g.  echo 'export PATH=\"$DIR:\$PATH\"' >> ~/.profile"
+    say "$VERSION is installed. Open a new terminal (so it sees $BIN_DIR), then type:  trace"
 fi

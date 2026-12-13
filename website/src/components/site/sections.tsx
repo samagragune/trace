@@ -167,10 +167,8 @@ const TABS = [
       <>
         <C># 1. install (Windows PowerShell: irm https://trace-debugger.vercel.app/install.ps1 | iex)</C>
         {"\ncurl -fsSL https://trace-debugger.vercel.app/install.sh | sh\n\n"}
-        <C># 2. bring your own key (or use Ollama: no key at all)</C>
-        {"\nexport GEMINI_API_KEY=...\n\n"}
-        <C># 3. open the chat in your project; first run walks you through setup</C>
-        {"\ncd my-project\ntrace"}
+        <C># 2. in your project folder, type trace. First run: press Enter twice, paste your key</C>
+        {"\ntrace"}
       </>
     ),
   },

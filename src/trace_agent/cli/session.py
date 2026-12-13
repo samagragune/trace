@@ -50,6 +50,10 @@ def build_provider(
     store: CredentialStore | None = None,
     factory: ProviderFactory = DEFAULT_FACTORY,
 ) -> ModelProvider:
+    if store is None:
+        from trace_agent.storage.credentials import default_store
+
+        store = default_store()
     return factory.create(resolve_provider_settings(config, store, profile_name=profile))
 
 

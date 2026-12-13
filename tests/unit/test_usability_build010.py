@@ -17,6 +17,7 @@ from trace_agent.providers.scripted import ScriptedProvider, text_response, tool
 from trace_agent.safety.permissions import ExecutionMode
 from trace_agent.storage.config import ProviderProfile, TraceConfig
 from trace_agent.storage.config_store import ConfigStore
+from trace_agent.storage.credentials import InMemoryCredentialStore
 from trace_agent.storage.paths import TracePaths
 
 PLAN, CONFIRM, AUTO = ExecutionMode.PLAN, ExecutionMode.CONFIRM, ExecutionMode.AUTO
@@ -118,7 +119,8 @@ class Harness:
             return self.lines.pop(0)
 
         self.chat = ChatSession(self.console, store, project, input_fn=ask, run_fn=run_fn,
-                                approver_factory=DenyAllApprover)
+                                approver_factory=DenyAllApprover,
+                                credentials=InMemoryCredentialStore({"gem": "k" * 30}))
 
     def run(self) -> str:
         self.chat.start()
@@ -220,3 +222,105 @@ def test_completer_offers_commands_then_values():
 )
 def test_shorthand_argv(argv, expected):
     assert shorthand_argv(argv) == expected
+
+
+# --------------------------------------------------------------------------- saved keys
+
+
+def test_file_credential_store_roundtrip_and_resolution(tmp_path):
+    import os
+
+    from trace_agent.storage.credentials import CredentialSource, FileCredentialStore, resolve_credential
+
+    path = tmp_path / "home" / "credentials.toml"
+    creds = FileCredentialStore(path)
+    assert creds.get("gemini") is None  # no file yet
+    creds.set("gemini", "  pasted-key  ")
+    creds.set("groq", "other")
+    assert FileCredentialStore(path).get("gemini") == "pasted-key"
+    if os.name != "nt":
+        assert (path.stat().st_mode & 0o777) == 0o600
+    profile = ProviderProfile(provider="gemini", model="gemini-3.5-flash-lite")
+    resolved = resolve_credential("gemini", profile, store=creds, environ={})
+    assert resolved.source is CredentialSource.STORE and resolved.api_key.get_secret_value() == "pasted-key"
+    assert resolve_credential("gemini", profile, store=creds, environ={"GEMINI_API_KEY": "env"}).source is (
+        CredentialSource.ENVIRONMENT  # an explicit environment variable still wins
+    )
+    assert creds.delete("gemini") and not creds.delete("gemini") and creds.get("groq") == "other"
+    path.write_text("not = [valid", encoding="utf-8")
+    assert creds.get("groq") is None  # a corrupt file never crashes a session
+
+
+def test_saved_key_is_used_by_build_provider_and_never_written_to_config(store):
+    from trace_agent.cli.session import build_provider
+    from trace_agent.storage.credentials import default_store
+
+    default_store().set("gem", "saved-key-123")
+    provider = build_provider(store.load(), profile="gem")
+    assert provider.settings.api_key.get_secret_value() == "saved-key-123"
+    assert "saved-key-123" not in store.path.read_text(encoding="utf-8")
+
+
+FAKE_KEY = "AQ.FakeKeyForTests1234567890abcdefGHIJKLmnopqrstuv"  # made up: shaped like a real key, works nowhere
+
+
+@pytest.mark.parametrize(
+    "text,is_key",
+    [
+        (FAKE_KEY, True),
+        ("AIzaFakeKeyForTests1234567890abcdefXYZ", True),
+        ("gsk_fakefakefakefakefakefakefake0123", True),
+        ("Xk29fhQ0Lm38Vn47Bc56Zx12Pq90Rt34Yu", True),
+        ("gemini-3.5-flash-lite", False),
+        ("qwen/qwen3-coder", False),
+        ("llama3.1:8b", False),
+        ("openai/gpt-oss-120b", False),
+        ("meta-llama/Llama-3.3-70B-Instruct-Turbo-Free-2025", False),
+        ("", False),
+    ],
+)
+def test_looks_like_api_key(text, is_key):
+    from trace_agent.storage.credentials import looks_like_api_key
+
+    assert looks_like_api_key(text) is is_key
+
+
+@pytest.fixture
+def no_network(monkeypatch):
+    monkeypatch.setattr(ChatSession, "_connection_test", lambda self: (True, None))
+
+
+def test_key_saved_as_model_name_is_repaired_at_start(shop, no_network):
+    from trace_agent.storage.credentials import InMemoryCredentialStore
+
+    store = ConfigStore(TracePaths.from_env().config_file)
+    store.save(TraceConfig().with_profile("gemini", ProviderProfile(provider="gemini", model=FAKE_KEY)))
+    creds = InMemoryCredentialStore()
+    h = Harness(store, shop, ["/exit"])
+    h.chat.credentials = creds
+    out = h.run()
+    assert store.load().profiles["gemini"].model == "gemini-3.5-flash-lite"
+    assert creds.get("gemini") == FAKE_KEY
+    assert FAKE_KEY not in store.path.read_text(encoding="utf-8") and "Fixed your setup" in out
+    assert FAKE_KEY not in out
+
+
+def test_key_pasted_at_the_model_prompt_becomes_the_key(shop, no_network):
+    from trace_agent.storage.credentials import InMemoryCredentialStore
+
+    store = ConfigStore(TracePaths.from_env().config_file)
+    creds = InMemoryCredentialStore()
+    h = Harness(store, shop, ["1", FAKE_KEY, "/exit"])
+    h.chat.credentials = creds
+    out = h.run()
+    assert store.load().profiles["gemini"].model == "gemini-3.5-flash-lite"
+    assert creds.get("gemini") == FAKE_KEY and FAKE_KEY not in out and "saved it as the key" in out
+
+
+def test_config_set_profile_refuses_a_key_as_model():
+    from typer.testing import CliRunner
+
+    from trace_agent.cli.app import app
+
+    result = CliRunner().invoke(app, ["config", "set-profile", "g", "-p", "gemini", "-m", FAKE_KEY])
+    assert result.exit_code == 1 and "looks like an API key" in result.output
