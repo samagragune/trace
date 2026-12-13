@@ -16,7 +16,7 @@ followed by a passing verification.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -47,7 +47,7 @@ from trace_agent.safety.checkpoints import CheckpointStore
 from trace_agent.safety.git_guard import dirty_files
 from trace_agent.safety.permissions import DEFAULT_EXECUTION_MODE, ExecutionMode
 from trace_agent.safety.redaction import Redactor
-from trace_agent.tools.base import ToolContext
+from trace_agent.tools.base import ToolContext, ToolStatus
 from trace_agent.tools.registry import ToolRegistry
 
 # Re-exported for callers/tests that import them from here.
@@ -93,6 +93,30 @@ class OrchestratorSettings:
     conversational: bool = False
 
 
+@dataclass
+class ReviewState:
+    """A request to check the user's own changes: what must be looked at before a conclusion."""
+
+    targets: dict[str, list[tuple[int, int]]]
+    read: dict[str, list[tuple[int, int]]] = field(default_factory=dict)
+    rejections: int = 0
+
+    def record_read(self, path: str, start: int, end: int) -> None:
+        self.read.setdefault(path.replace("\\", "/").removeprefix("./"), []).append((start, end))
+
+    def unread(self) -> dict[str, list[tuple[int, int]]]:
+        missing: dict[str, list[tuple[int, int]]] = {}
+        for path, ranges in self.targets.items():
+            seen = self.read.get(path, [])
+            left = [(a, b) for a, b in ranges if not any(s <= b and a <= e for s, e in seen)]
+            if left:
+                missing[path] = left
+        return missing
+
+
+MAX_REVIEW_REJECTIONS = 2
+
+
 class Orchestrator:
     def __init__(
         self,
@@ -120,6 +144,7 @@ class Orchestrator:
 
     def run(self, description: str, project_root: Path, *, session_context: str | None = None) -> AgentTask:
         root = project_root.resolve()
+        self._review: ReviewState | None = None
         task = AgentTask(description=description, project_root=root, max_iterations=self.settings.max_iterations)
         task.start()
         emit = self._emitter(task)
@@ -232,7 +257,42 @@ class Orchestrator:
             emit(EventType.ERROR, {"source": "context", "type": type(exc).__name__, "message": str(exc)})
             return "", None
         emit(EventType.CONTEXT_COLLECTED, selected.summary())
-        return f"\n\n{self.redactor.text(selected.render())}", selected.project.test_command
+        rendered = f"\n\n{self.redactor.text(selected.render())}"
+        rendered += self._review_context(description, root, emit)
+        return rendered, selected.project.test_command
+
+    def _review_context(self, description: str, root: Path, emit: Any) -> str:
+        """For "check my changes" requests: the diff, static findings and a review duty (Build 010)."""
+        from trace_agent.context.changes import collect_changes, is_review_request
+
+        self._review = None
+        if not is_review_request(description):
+            return ""
+        try:
+            changes = collect_changes(root)
+        except Exception as exc:  # noqa: BLE001 - an optimization; never block the task on it
+            emit(EventType.ERROR, {"source": "review_context", "type": type(exc).__name__, "message": str(exc)})
+            return ""
+        if not changes:
+            return ""
+        targets = changes.review_targets()
+        self._review = ReviewState(targets=targets) if targets else None
+        emit(EventType.CONTEXT_COLLECTED, {
+            "review": True,
+            "changed_files": [f.path for f in changes.files],
+            "static_findings": len(changes.findings),
+            "review_targets": {p: r for p, r in list(targets.items())[:20]},
+        })
+        return (
+            "\n\nThis is a review of the user's own changes. Passing tests do NOT show there are no bugs: "
+            "tests often don't cover the lines that changed. Go through every changed region below. For each "
+            "deleted line, work out what it did and whether the code still works without it (missing returns, "
+            "removed conditions or validation, variables no longer defined or updated, calls with wrong "
+            "arguments, broken callers elsewhere). Read each changed region in context with read_file before "
+            "concluding; Trace will not accept a conclusion until you have. Report every problem you find, each "
+            "with file:line evidence, not just the first one.\n\n"
+            + self.redactor.text(changes.render())
+        )
 
     # ------------------------------------------------------------------ the loop
 
@@ -307,8 +367,15 @@ class Orchestrator:
                 if call.name == HYPOTHESIS_TOOL_NAME:
                     content = self._record_hypothesis(task, call, emit)
                 else:
-                    content = render_tool_result(executor.execute(task, call, context))
+                    result = executor.execute(task, call, context)
+                    content = render_tool_result(result)
                     content += self._fix_attempt_note(task)
+                    if self._review is not None and call.name == "read_file" and result.status is ToolStatus.SUCCESS:
+                        start = int(result.data.get("start_line") or 1)
+                        end = int(result.data.get("end_line") or start)
+                        if result.truncated:  # only what actually reached the model counts as read
+                            end = min(end, start + max(0, result.output.count("\n")))
+                        self._review.record_read(str(result.data.get("path") or ""), start, end)
                 if monitor.should_warn(count):
                     content += repeat_warning(count)
                 messages.append(Message.tool_result(call.id, content))
@@ -493,6 +560,21 @@ class Orchestrator:
                     "outcome 'fixed' requires a passing verification after your last change, and Trace has not "
                     f"observed one.{detail} Run the tests, fix what fails, then finish again. If the tests cannot "
                     "run in this environment, finish with 'patched' and explain why in verification_note."
+                )
+
+        if self._review is not None and self._review.rejections < MAX_REVIEW_REJECTIONS:
+            unread = self._review.unread()
+            if unread:
+                self._review.rejections += 1
+                listing = "; ".join(
+                    f"{path} lines " + ", ".join(f"{a}-{b}" for a, b in ranges[:6])
+                    for path, ranges in list(unread.items())[:10]
+                )
+                return reject(
+                    "this is a review of the user's changes, and you have not read these changed regions yet: "
+                    f"{listing}. Read each one with read_file (those line ranges, with a few lines around them), "
+                    "check what any deleted lines did and whether the code still works, then finish with every "
+                    "problem you found."
                 )
 
         emit(EventType.AGENT_DECISION, {"decision": "finish", **report.model_dump(mode="json")})

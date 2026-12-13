@@ -6,6 +6,11 @@ All notable changes to this project are documented here. Format follows
 ## [Unreleased]
 
 ### Added (Build 010, follow-up)
+- Reviewing your own changes: "check my changes / find bugs / I made problems, check" with uncommitted
+  changes puts the full diff (deleted lines shown), new files and pyflakes findings for changed Python
+  files in front of the model, and Trace rejects a conclusion until every changed region has been read
+  (at most twice). Prompt: passing tests don't prove there are no bugs; report every problem.
+  New dependency `pyflakes` (parse only).
 - First-run setup asks for the key and saves it (`~/.trace/credentials.toml`, owner-only; never in
   `config.toml`); a key already in the environment is used with no questions; `/key` adds or replaces
   one; a missing key is asked for at start instead of failing later. No shell commands needed.

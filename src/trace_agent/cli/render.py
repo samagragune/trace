@@ -65,6 +65,13 @@ class ConsoleEventPrinter:
                     c.print(f"    [red]{p['status']}:[/red] {escape(p.get('error') or '')}", soft_wrap=True)
                 if self.verbose and p.get("output_preview"):
                     c.print(f"[dim]{escape(p['output_preview'])}[/dim]", soft_wrap=True)
+            case EventType.CONTEXT_COLLECTED if p.get("review"):
+                files = p.get("changed_files") or []
+                c.print(
+                    f"[dim]Reviewing your changes: {len(files)} changed file(s), "
+                    f"{p.get('static_findings', 0)} static check finding(s).[/dim]",
+                    soft_wrap=True,
+                )
             case EventType.CONTEXT_COLLECTED:
                 bits = [", ".join(p.get("languages") or []) or "unknown language"]
                 if p.get("test_command"):

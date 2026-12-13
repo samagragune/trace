@@ -73,6 +73,7 @@ Related: [ARCHITECTURE.md](ARCHITECTURE.md) (the system as built) ·
 | 056 | Conversational replies: a plain first reply in the chat is the answer | UX | 010 | Accepted |
 | 057 | One-line installers served by the website; isolated install via uv, pipx or a private venv | UX | 010 | Accepted |
 | 058 | Docs website: multipage SPA from Markdown, rewrites on Vercel | UX | 010 | Accepted |
+| 060 | Reviews of the user's changes: deterministic diff + static findings, and no conclusion before every changed region is read | Loop | 010 | Accepted (user feedback F-19) |
 | 059 | Keys pasted at setup are saved in `credentials.toml`; installers expose `trace` via a folder already on PATH | UX | 010 | Accepted (user feedback F-18) |
 
 ADR numbers reflect the order in which records were *written*. ADRs 019–028 document decisions
@@ -797,6 +798,28 @@ syntax (`$env: GEMINI_API_KEY` with a space failed). Both are now handled by Tra
   is PATH edited (user PATH on Windows, shell rc files on POSIX), with a note that a new terminal is
   needed. Rerunning the installer refreshes the copy.
 
+### ADR-060: Reviewing the user's changes
+*Accepted, Build 010 follow-up (F-19).*
+
+Live failure (task `e462142c`): "I have made some problems in the code, check and fix" on a repo with
+6 modified files. The model ran the tests (they passed), searched for model names 13 times, read two
+snippets and finished `no_fix_needed`. Passing tests were taken as proof; the deleted lines were never
+examined. Trace now does the deterministic part and enforces the rest:
+
+- `context.changes`: for requests matching a review intent (check / review / find bugs / "I changed")
+  with uncommitted changes, the opening context gets every changed file, each hunk with deleted lines
+  shown explicitly and current line numbers, new untracked source files, and pyflakes findings for
+  changed Python files (undefined names, unused imports/variables, syntax errors; flagged when next to a
+  changed line). pyflakes parses only and never runs project code.
+- `ReviewState` in the orchestrator: a finish is rejected while any changed region of an existing source
+  file has not been read with `read_file` (overlapping line ranges; truncated output counts only for
+  what reached the model). At most two rejections, so a task can never loop forever.
+- Prompt: passing tests don't show there are no bugs; review region by region; report every problem.
+
+Verified live with `gemini-3.5-flash-lite` on a repo with four planted bugs from deleted/changed lines
+whose tests still pass: all four found with file:line and fixes in 8 steps. *Rejected:* forcing every
+"check" request through `/review` (users don't know the skill exists; the intent is detected instead).
+
 ---
 
 ## Rejected alternatives (summary)
@@ -842,6 +865,7 @@ Spec (human_feedback_protocol): *"Maintain a record of accepted and rejected fee
 | F-7 | 2026-11-25 | "Do not co-author it in commits" | **Accepted** | process rule: commits carry no co-author or attribution trailers |
 | F-8 | 2026-11-25 | "Move onto next phase" (after Build 002) | **Accepted** | Build 003 = Phase 3, the roadmap order (Phase 4 was recommended; the user chose the next phase) |
 | F-9 | 2026-11-25 | "Update architecture and decision md files with every phase and build detail" | **Accepted** | ADRs 019–028 written retroactively; docs kept current per build since |
+| F-19 | 2026-12-13 | "I made a lot of changes, deleted lines, and asked it to check. It just reports everything is alright. Didn't even check bugs." | **Accepted** | ADR-060 |
 | F-18 | 2026-12-13 | "I don't want this to happen. It should be such that we type trace and it just works." (after `trace` was not recognized in an open terminal and `$env: GEMINI_API_KEY` failed) | **Accepted** | ADR-059 |
 | F-17 | 2026-12-11 | "Work on the user experience of Trace. Easier installation, a simpler command. Let the agent simply talk and work things out, with commands available as skills like Claude Code with a simple '/' and a list to choose from. Make usage easier. The site should be a multipage doc of how it was built, not just what it does; take inspiration from klaw-supervisor.vercel.app. Commit and make the site live." | **Accepted** | ADR-054..058; Build 010 |
 | F-16 | 2026-12-09 | "We do not need an individual tracebench. Evaluate over SWE-bench Lite with the official SWE harness; our own tasks and evaluation are not credible. Retire custom datasets, scoring engine, evaluator, reports and SQLite DB. Improve the agent thinking loop. Add a small integration that launches Trace on SWE-bench tasks and exports predictions in the official format." | **Accepted** | ADR-050..053; Build 009; `integrations/swebench/` |

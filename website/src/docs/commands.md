@@ -1,3 +1,7 @@
+## Checking your own changes
+
+You don't need a special command: "check my changes", "I deleted some stuff, find the bugs" or "any bugs?" all work. When your project has uncommitted changes, Trace collects the diff itself (with every deleted line), runs a static check on the changed Python files, and won't accept "everything is fine" until the model has read every changed region. Passing tests aren't treated as proof. `/review` does the same, read-only.
+
 ## The slash menu
 
 In the chat, type `/` and a menu opens listing every command and skill with a one-line description.
