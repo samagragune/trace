@@ -4,6 +4,8 @@
 
 **`trace: command not found` after installing.** Open a new terminal so your PATH is re-read. If the installer printed a line to add to your PATH (for example `~/.local/bin`), add it to your shell profile. If you installed with pipx, `pipx ensurepath` adds its directory to PATH.
 
+**The installer was stopped before it finished.** If it was interrupted after downloading, Trace may be installed but not on your PATH. Run the installer again: it reuses what is already there and finishes the PATH step. On Windows you can check with `& "$HOME\.trace\venv\Scripts\trace.exe" --version`.
+
 **`trace` runs a different program.** Some Linux distributions ship a `trace` tool (from bcc, or `perf trace`). Check with `which trace` (or `Get-Command trace` in PowerShell), put Trace's directory first on your PATH, or use `python -m trace_agent` from the environment Trace is installed in.
 
 ## Keys and models

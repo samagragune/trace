@@ -33,6 +33,66 @@ find_python() {
     return 1
 }
 
+# pip has no overall progress bar, so Trace builds one:
+#   0-50%   download: resolve once (--dry-run --report) to learn how many packages are needed, then
+#           count pip's "Collecting" lines as the real run fetches them;
+#   50-100% install: count packages that have landed in site-packages (pip is silent while unpacking).
+install_with_progress() {
+    py="$1"; spec="$2"
+    venv="$(dirname "$(dirname "$py")")"
+    work="$(mktemp -d 2>/dev/null || mktemp -d -t trace-install)"
+    count_installed() { find "$venv" -maxdepth 5 -type d -name '*.dist-info' -path '*site-packages*' 2>/dev/null | wc -l | tr -d ' '; }
+    tty=0; [ -t 1 ] && tty=1
+
+    say "resolving dependencies..."
+    total=0
+    if "$py" -m pip install --dry-run --ignore-installed --quiet --disable-pip-version-check \
+        --report "$work/report.json" "$spec" >/dev/null 2>&1; then
+        total="$("$py" -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["install"]))' "$work/report.json" 2>/dev/null || echo 0)"
+    fi
+    [ "$total" -gt 0 ] 2>/dev/null || total=70
+    before="$(count_installed)"
+    say "downloading and installing $total packages"
+
+    "$py" -m pip install --upgrade --progress-bar off --disable-pip-version-check "$spec" >"$work/log" 2>&1 &
+    pid=$!
+    last=-1; started=$(date +%s)
+    while :; do
+        running=1; kill -0 "$pid" 2>/dev/null || running=0
+        collected=$(grep -cE '^(Collecting|Requirement already satisfied)' "$work/log" 2>/dev/null || true)
+        [ "${collected:-0}" -gt "$total" ] && collected=$total
+        if grep -q '^Installing collected packages' "$work/log" 2>/dev/null; then
+            done_=$(( $(count_installed) - before )); [ "$done_" -lt 0 ] && done_=0; [ "$done_" -gt "$total" ] && done_=$total
+            pct=$(( 50 + 49 * done_ / total )); note="installing: $done_ of $total packages unpacked"
+            # pip installs in the order it lists; the next one without a dist-info is in progress.
+            now=$(grep -m1 '^Installing collected packages: ' "$work/log" | sed 's/^Installing collected packages: //' |
+                tr ',' '\n' | sed 's/^ *//' | sed -n "$(( done_ + 1 ))p")
+            [ -n "$now" ] && note="$note  $now"
+            [ "$now" = litellm ] && note="$note (large: a few minutes)"
+        else
+            pct=$(( 50 * ${collected:-0} / total )); note="downloading: ${collected:-0} of $total packages"
+        fi
+        [ "$running" = 0 ] && break
+        if [ $(( pct / 10 )) -gt "$last" ]; then
+            last=$(( pct / 10 ))
+            [ "$tty" = 1 ] && printf '\r\033[K'
+            printf '      %3d%%  %s  (%ss)\n' "$pct" "$note" "$(( $(date +%s) - started ))"
+        elif [ "$tty" = 1 ]; then
+            printf '\r\033[K      %3d%%  %s  (%ss)' "$pct" "$note" "$(( $(date +%s) - started ))"
+        fi
+        sleep 1
+    done
+    [ "$tty" = 1 ] && printf '\r\033[K'
+    if wait "$pid"; then
+        printf '      100%%  done  (%ss)\n' "$(( $(date +%s) - started ))"
+        rm -rf "$work"
+    else
+        tail -n 25 "$work/log" >&2
+        rm -rf "$work"
+        fail "pip install failed (last lines above)"
+    fi
+}
+
 command -v git >/dev/null 2>&1 || fail "git is needed to fetch Trace. Install git and run this again."
 
 if command -v uv >/dev/null 2>&1; then
@@ -46,10 +106,12 @@ else
         pipx install --force --python "$PYTHON" "$SOURCE"
         METHOD="pipx"
     else
-        say "installing into $VENV_DIR ($("$PYTHON" --version))"
+        say "[1/3] creating an environment in $VENV_DIR ($("$PYTHON" --version))"
         "$PYTHON" -m venv "$VENV_DIR" || fail "could not create a virtual environment (on Debian/Ubuntu: sudo apt install python3-venv)"
-        "$VENV_DIR/bin/python" -m pip install --quiet --upgrade pip
-        "$VENV_DIR/bin/python" -m pip install --quiet --upgrade "$SOURCE"
+        "$VENV_DIR/bin/python" -m pip install --quiet --upgrade --disable-pip-version-check pip >/dev/null 2>&1 || true
+        say "[2/3] installing Trace and its dependencies (about 60 packages; a few minutes on a slow connection)"
+        install_with_progress "$VENV_DIR/bin/python" "$SOURCE"
+        say "[3/3] linking trace into $BIN_DIR"
         mkdir -p "$BIN_DIR"
         ln -sf "$VENV_DIR/bin/trace" "$BIN_DIR/trace"
         METHOD="venv"
