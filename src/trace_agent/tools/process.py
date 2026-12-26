@@ -88,7 +88,10 @@ def run_process(
     scrub_env: Iterable[str] = (),
 ) -> ProcessResult:
     env = build_env(scrub_env)
-    program = shutil.which(argv[0], path=env.get("PATH"))
+    first = argv[0]
+    if ("/" in first or "\\" in first) and not os.path.isabs(first):
+        first = os.path.join(str(cwd), first)  # a relative program path (.venv/bin/python) means the project's
+    program = shutil.which(first, path=env.get("PATH"))
     if program is None:
         return ProcessResult(argv, None, "", f"command not found: {argv[0]}", 0.0, not_found=True)
     started = time.perf_counter()

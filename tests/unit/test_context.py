@@ -181,3 +181,31 @@ def test_inspect_logs_refusals(tmp_path):
     assert InspectLogsTool().run(InspectLogsInput(path="../x.log"), ctx).status is ToolStatus.DENIED
     write(tmp_path, "a.log", "x")
     assert InspectLogsTool().run(InspectLogsInput(path="a.log", pattern="("), ctx).status is ToolStatus.INVALID_INPUT
+
+
+def test_python_command_prefers_project_venv_then_python_then_python3(tmp_path, monkeypatch):
+    from trace_agent.context import project
+
+    monkeypatch.setattr(project.shutil, "which", lambda name: None if name == "python" else "/usr/bin/python3")
+    assert project.python_command(tmp_path) == "python3"  # stock Ubuntu: no `python`
+    monkeypatch.setattr(project.shutil, "which", lambda name: "/usr/bin/" + name)
+    assert project.python_command(tmp_path) == "python"
+    (tmp_path / ".venv" / "bin").mkdir(parents=True)
+    (tmp_path / ".venv" / "bin" / "python").write_text("")
+    assert project.python_command(tmp_path) == ".venv/bin/python"
+    (tmp_path / ".venv" / "bin" / "python").unlink()
+    (tmp_path / ".venv" / "Scripts").mkdir()
+    (tmp_path / ".venv" / "Scripts" / "python.exe").write_text("")
+    assert project.python_command(tmp_path) == ".venv/Scripts/python"
+
+
+def test_relative_program_path_resolves_against_the_project(tmp_path):
+    import sys
+    import venv
+
+    from trace_agent.tools.process import run_process
+
+    venv.EnvBuilder(with_pip=False).create(tmp_path / ".venv")
+    rel = ".venv/Scripts/python" if sys.platform == "win32" else ".venv/bin/python"
+    result = run_process([rel, "-c", "print('hi')"], tmp_path, timeout=60)
+    assert not result.not_found and "hi" in result.stdout

@@ -2,6 +2,10 @@
 
 **The installer stops because Python is missing or too old.** Trace needs Python 3.11 or newer. Install a current Python from python.org or your package manager, then rerun the installer.
 
+**Ubuntu or Debian says `ensurepip is not available` / `apt install python3-venv`.** You don't need to install anything: the installer handles this by creating the environment without pip and adding pip from PyPA's official `pip.pyz`. If that download is blocked on your network, run `sudo apt install python3-venv` and rerun the installer.
+
+**On Linux, `trace` works only in a new terminal.** The installer puts `trace` in `~/.local/bin`. Ubuntu adds that folder to your PATH when a shell starts, but only if it already existed. Open a new terminal, or run `exec $SHELL -l`.
+
 **`trace: command not found` after installing.** Open a new terminal so your PATH is re-read. Terminals inside VS Code, Cursor or an already-open Windows Terminal keep the old PATH until you fully restart that app; on Windows you can reload it in place with `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`. If the installer printed a line to add to your PATH (for example `~/.local/bin`), add it to your shell profile. If you installed with pipx, `pipx ensurepath` adds its directory to PATH.
 
 **The installer was stopped before it finished.** If it was interrupted after downloading, Trace may be installed but not on your PATH. Run the installer again: it reuses what is already there and finishes the PATH step. On Windows you can check with `& "$HOME\.trace\venv\Scripts\trace.exe" --version`.

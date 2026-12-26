@@ -27,6 +27,9 @@ VENV_DIR="${TRACE_HOME:-$HOME/.trace}/venv"
 
 say() { printf '\033[1;33mtrace\033[0m %s\n' "$*"; }
 fail() { printf '\033[1;31merror\033[0m %s\n' "$*" >&2; exit 1; }
+fetch() {  # fetch URL FILE, with curl or wget (one of them is everywhere this script runs)
+    if command -v curl >/dev/null 2>&1; then curl -fsSL -o "$2" "$1"; else wget -q -O "$2" "$1"; fi
+}
 
 find_python() {
     for candidate in python3.13 python3.12 python3.11 python3 python; do
@@ -115,7 +118,20 @@ else
         EXE="$(pipx environment --value PIPX_BIN_DIR)/trace"
     else
         say "[1/3] creating an environment in $VENV_DIR ($("$PYTHON" --version))"
-        "$PYTHON" -m venv "$VENV_DIR" || fail "could not create a virtual environment (on Debian/Ubuntu: sudo apt install python3-venv)"
+        if ! "$PYTHON" -m venv "$VENV_DIR" >/dev/null 2>&1; then
+            # Debian/Ubuntu ship Python without ensurepip (python3-venv needs sudo). Make the
+            # environment without pip and add pip from PyPA's official zipapp instead.
+            say "      this Python has no venv support built in (python3-venv); adding pip another way"
+            rm -rf "$VENV_DIR"
+            "$PYTHON" -m venv --without-pip "$VENV_DIR" \
+                || fail "could not create a virtual environment (on Debian/Ubuntu: sudo apt install python3-venv)"
+            PIP_PYZ="$(mktemp "${TMPDIR:-/tmp}/trace-pip.XXXXXX")"
+            fetch https://bootstrap.pypa.io/pip/pip.pyz "$PIP_PYZ" \
+                || fail "could not download pip (https://bootstrap.pypa.io/pip/pip.pyz); check your connection, or: sudo apt install python3-venv"
+            "$VENV_DIR/bin/python" "$PIP_PYZ" install --quiet --disable-pip-version-check pip \
+                || fail "could not set up pip in $VENV_DIR (on Debian/Ubuntu: sudo apt install python3-venv)"
+            rm -f "$PIP_PYZ"
+        fi
         "$VENV_DIR/bin/python" -m pip install --quiet --upgrade --disable-pip-version-check pip >/dev/null 2>&1 || true
         # Remove the previous Trace (not its dependencies) so a rerun always installs the latest code.
         "$VENV_DIR/bin/python" -m pip uninstall --yes --quiet trace-agent >/dev/null 2>&1 || true

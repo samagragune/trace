@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import subprocess
 import tomllib
 from collections import Counter
@@ -265,9 +266,21 @@ def _uses_pytest(root: Path, info: ProjectInfo) -> bool:
     return info.primary_language == "Python" and info.test_file_count > 0
 
 
+def python_command(root: Path) -> str:
+    """How to start this project's Python: its own virtual environment if it has one, else
+    `python`, else `python3` (Debian/Ubuntu/macOS have no plain `python` by default)."""
+    for venv in (".venv", "venv", "env"):
+        for exe in ("bin/python", "Scripts/python.exe"):
+            if (root / venv / exe).is_file():
+                return f"{venv}/{exe}".removesuffix(".exe")
+    if shutil.which("python") or not shutil.which("python3"):
+        return "python"
+    return "python3"
+
+
 def _test_command(root: Path, info: ProjectInfo, managers: list[str], scripts: dict[str, str]) -> str | None:
     if "pytest" in info.test_frameworks:
-        return "python -m pytest"
+        return f"{python_command(root)} -m pytest"
     test_script = scripts.get("test")
     if test_script and NPM_DEFAULT_TEST not in test_script:
         runner = next((m for m in ("pnpm", "yarn", "bun", "npm") if m in managers), "npm")
@@ -281,7 +294,7 @@ def _test_command(root: Path, info: ProjectInfo, managers: list[str], scripts: d
     if (root / "build.gradle").is_file() or (root / "build.gradle.kts").is_file():
         return "./gradlew test" if (root / "gradlew").is_file() else "gradle test"
     if info.primary_language == "Python" and info.test_file_count:
-        return "python -m unittest"
+        return f"{python_command(root)} -m unittest"
     return None
 
 

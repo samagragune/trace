@@ -5,6 +5,13 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+### Fixed (Linux, checked on Ubuntu 26.04 in WSL)
+- `install.sh` failed on a stock Debian/Ubuntu (no `python3-venv`, which needs sudo). It now creates
+  the environment without pip and adds pip from PyPA's official `pip.pyz`. Fresh install: 143 s.
+- Test commands used `python`, which stock Ubuntu/macOS don't have. Trace now uses the project's own
+  virtual environment (`.venv`, `venv`, `env`) if present, else `python`, else `python3`. Relative
+  program paths resolve against the project, not Trace's working directory.
+
 ### Added (Build 010, follow-up)
 - NVIDIA NIM provider (`nvidia_nim`, `NVIDIA_API_KEY`, `https://integrate.api.nvidia.com/v1`), routed
   through the generic OpenAI route so `tools` always reach the model. Suggested models from the
