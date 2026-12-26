@@ -6,6 +6,11 @@ All notable changes to this project are documented here. Format follows
 ## [Unreleased]
 
 ### Added (Build 010, follow-up)
+- NVIDIA NIM provider (`nvidia_nim`, `NVIDIA_API_KEY`, `https://integrate.api.nvidia.com/v1`), routed
+  through the generic OpenAI route so `tools` always reach the model. Suggested models from the
+  catalogue and model cards: `nvidia/nemotron-3-ultra-550b-a55b`, `poolside/laguna-xs-2.1`,
+  `moonshotai/kimi-k3.1-pro`. Provider errors without a typed exception are mapped by HTTP status, so
+  a rejected NIM key (403) reads as an authentication failure.
 - Reviewing your own changes: "check my changes / find bugs / I made problems, check" with uncommitted
   changes puts the full diff (deleted lines shown), new files and pyflakes findings for changed Python
   files in front of the model, and Trace rejects a conclusion until every changed region has been read

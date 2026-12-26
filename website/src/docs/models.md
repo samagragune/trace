@@ -1,12 +1,13 @@
 ## Bring your own model
 
-Trace has no model of its own and no server. It talks to the provider you choose, with your key. Five provider types are built in:
+Trace has no model of its own and no server. It talks to the provider you choose, with your key. Six provider types are built in:
 
 | id | API key | Key variable | Default endpoint |
 |---|---|---|---|
 | `gemini` | required | `GEMINI_API_KEY` | the library default |
 | `groq` | required | `GROQ_API_KEY` | the library default |
 | `openrouter` | required | `OPENROUTER_API_KEY` | `https://openrouter.ai/api/v1` |
+| `nvidia_nim` | required | `NVIDIA_API_KEY` | `https://integrate.api.nvidia.com/v1` |
 | `ollama` | none | none | `http://localhost:11434` |
 | `openai_compatible` | optional | any variable you name | required: `--base-url` |
 
@@ -40,9 +41,14 @@ Suggested models are hints only; any model name the provider accepts will work. 
 | Gemini | `gemini-3.5-flash-lite`, `gemini-3-flash-preview`, `gemini-3.8-flash` |
 | Groq | `llama-3.3-70b-versatile`, `openai/gpt-oss-120b` |
 | OpenRouter | `qwen/qwen3-coder`, `openai/gpt-oss-120b` |
+| NVIDIA NIM | `nvidia/nemotron-3-ultra-550b-a55b`, `poolside/laguna-xs-2.1`, `moonshotai/kimi-k3.1-pro` |
 | Ollama | `qwen2.5-coder:7b`, `llama3.1:8b` |
 
 Most of Trace's live testing so far used `gemini-3.5-flash-lite` and `gemini-3-flash-preview`. A task on a small project used roughly 40k to 60k tokens on Flash-Lite. Larger models will reason better and cost more; there are no published comparisons yet.
+
+### NVIDIA NIM
+
+Get a free key (it starts with `nvapi-`) at build.nvidia.com, then run `trace` and paste it, or set `NVIDIA_API_KEY`. The NIM suggestions come from NVIDIA's model cards (December 2026). All three list function calling. Nemotron 3 Ultra has the most explicit coding-agent setup on its card. Laguna XS 2.1 is much smaller (3B active parameters) and so faster. Kimi K3.1 Pro is the largest. None has been through Trace's live tests yet, so run `trace config test` first.
 
 ## Keys
 
@@ -64,4 +70,4 @@ Trace never silently switches to a different provider when one fails.
 
 ## Adding a provider in code
 
-All five built-ins go through one adapter built on LiteLLM (pinned to an exact version and imported in exactly one module). A new provider type is a registry entry plus an adapter; the agent loop doesn't change. See [Architecture](/docs/architecture).
+All six built-ins go through one adapter built on LiteLLM (pinned to an exact version and imported in exactly one module). A new provider type is a registry entry plus an adapter; the agent loop doesn't change. See [Architecture](/docs/architecture).

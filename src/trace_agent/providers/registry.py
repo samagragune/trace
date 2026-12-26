@@ -78,6 +78,21 @@ BUILTIN_PROVIDERS: tuple[ProviderSpec, ...] = (
         docs_url="https://openrouter.ai/keys",
     ),
     ProviderSpec(
+        id="nvidia_nim",
+        display_name="NVIDIA NIM",
+        description="NVIDIA's hosted API catalog (build.nvidia.com); free trial keys start with nvapi-.",
+        api_key=ApiKeyRequirement.REQUIRED,
+        api_key_env="NVIDIA_API_KEY",
+        default_base_url="https://integrate.api.nvidia.com/v1",
+        # Catalogue read 2026-12-26 (/v1/models + model cards); all three list function calling.
+        suggested_models=(
+            "nvidia/nemotron-3-ultra-550b-a55b",
+            "poolside/laguna-xs-2.1",
+            "moonshotai/kimi-k3.1-pro",
+        ),
+        docs_url="https://build.nvidia.com/settings/api-keys",
+    ),
+    ProviderSpec(
         id="ollama",
         display_name="Ollama (local)",
         description="Models running locally through Ollama. No API key, no cloud.",

@@ -196,10 +196,11 @@ trace config providers | show | set-profile | use | remove-profile | set-mode | 
 | `gemini` | required | Google AI Studio. Live-tested: `gemini-3.5-flash-lite`, `gemini-3-flash-preview` |
 | `groq` | required | |
 | `openrouter` | required | |
+| `nvidia_nim` | required | NVIDIA's hosted catalog (`NVIDIA_API_KEY`, free `nvapi-` keys) |
 | `ollama` | none | local models, no cloud |
 | `openai_compatible` | optional | any OpenAI-style endpoint (LM Studio, vLLM, llama.cpp, gateways); needs `--base-url` |
 
-Keys are read from environment variables (`GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`,
+Keys are read from environment variables (`GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `NVIDIA_API_KEY`,
 or any variable you name with `--api-key-env`); OS-keyring storage is planned. Configuration lives
 in `~/.trace/config.toml` (override with `TRACE_HOME`). A custom agent prompt can be plugged in
 with `[agent] system_prompt_file`.

@@ -122,3 +122,27 @@ def test_scripted_provider_raises_scripted_errors_and_exhaustion():
         provider.complete(_request())
     with pytest.raises(ProviderResponseError, match="no responses left"):
         provider.complete(_request())
+
+
+def test_nvidia_nim_is_a_builtin_openai_compatible_provider():
+    from trace_agent.providers.litellm_adapter import LITELLM_PREFIXES
+
+    spec = DEFAULT_PROVIDERS.get("nvidia_nim")
+    assert spec.api_key_env == "NVIDIA_API_KEY"
+    assert spec.default_base_url == "https://integrate.api.nvidia.com/v1"
+    assert spec.suggested_models[0] == "nvidia/nemotron-3-ultra-550b-a55b"
+    # generic route: LiteLLM's nvidia_nim route drops `tools` for models missing from its allowlist
+    assert LITELLM_PREFIXES["nvidia_nim"] == "openai/"
+
+
+@pytest.mark.parametrize("status,kind", [(401, "ProviderAuthError"), (403, "ProviderAuthError"),
+                                         (404, "ModelNotFoundError"), (429, "ProviderRateLimitError"),
+                                         (503, "ProviderUnavailableError")])
+def test_bare_api_error_is_mapped_by_http_status(status, kind):
+    import litellm
+
+    from trace_agent.providers.litellm_adapter import normalize_error
+    from trace_agent.safety.redaction import Redactor
+
+    exc = litellm.exceptions.APIError(status_code=status, message="nope", llm_provider="openai", model="m")
+    assert type(normalize_error(exc, "nvidia_nim", "m", Redactor([]))).__name__ == kind

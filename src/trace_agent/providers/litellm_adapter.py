@@ -47,6 +47,9 @@ LITELLM_PREFIXES: dict[str, str] = {
     "gemini": "gemini/",
     "groq": "groq/",
     "openrouter": "openrouter/",
+    # NIM is a plain OpenAI-compatible API; the generic route keeps `tools` intact for every model
+    # (LiteLLM's nvidia_nim route filters parameters by a per-model allowlist).
+    "nvidia_nim": "openai/",
     "ollama": "ollama_chat/",
     "openai_compatible": "openai/",
 }
@@ -256,6 +259,16 @@ def normalize_error(exc: Exception, provider: str, model: str, redactor: Redacto
         return ProviderUnavailableError(f"provider unavailable: {message}", provider=provider)
     if is_("BadRequestError"):
         return ProviderResponseError(f"provider rejected the request: {message}", provider=provider)
+    # Some OpenAI-compatible gateways (NVIDIA NIM) come back as a bare APIError; use the HTTP status.
+    status = getattr(exc, "status_code", None)
+    if status in (401, 403):
+        return ProviderAuthError(f"authentication failed (HTTP {status}): {message}", provider=provider)
+    if status == 404:
+        return ModelNotFoundError(f"model '{model}' was not found: {message}", provider=provider)
+    if status == 429:
+        return ProviderRateLimitError(f"rate limited: {message}", provider=provider, retry_after=_retry_after(exc))
+    if isinstance(status, int) and status >= 500:
+        return ProviderUnavailableError(f"provider unavailable (HTTP {status}): {message}", provider=provider)
     return ProviderResponseError(f"unexpected provider error ({type(exc).__name__}): {message}", provider=provider)
 
 

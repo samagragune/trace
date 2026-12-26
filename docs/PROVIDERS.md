@@ -19,6 +19,7 @@ configuration.
 | `gemini` | required | `GEMINI_API_KEY` | (library default) |
 | `groq` | required | `GROQ_API_KEY` | (library default) |
 | `openrouter` | required | `OPENROUTER_API_KEY` | `https://openrouter.ai/api/v1` |
+| `nvidia_nim` | required | `NVIDIA_API_KEY` | `https://integrate.api.nvidia.com/v1` |
 | `ollama` | none | n/a | `http://localhost:11434` |
 | `openai_compatible` | optional | set per profile with `api_key_env` | **required** (`base_url`) |
 
@@ -91,8 +92,12 @@ DEFAULT_FACTORY.register_adapter("mistral", MyMistralAdapter)   # any ModelProvi
 ## LiteLLM adapter ✅ (Build 002)
 
 `providers/litellm_adapter.py` is the only module that imports `litellm` (pinned `==1.110.3`).
-`DEFAULT_FACTORY` registers it for all five built-in providers with these routing prefixes:
-`gemini/`, `groq/`, `openrouter/`, `ollama_chat/` and `openai/` (the last for `openai_compatible`).
+`DEFAULT_FACTORY` registers it for all six built-in providers with these routing prefixes:
+`gemini/`, `groq/`, `openrouter/`, `ollama_chat/` and `openai/` (for `openai_compatible` and
+`nvidia_nim`). NIM deliberately uses the generic OpenAI route, not LiteLLM's `nvidia_nim/`: that route
+filters parameters through a per-model allowlist last updated July 2024, which drops `tools` for
+current models. A bare `APIError` is mapped by HTTP status (401/403 auth, 404 model, 429 rate limit,
+5xx unavailable), since NIM's rejected keys arrive that way (403).
 
 - **Retries:** LiteLLM's own retries are disabled (`num_retries=0`). Trace retries retryable errors
   up to the profile's `max_retries`, using the server's retry delay when one is given (from the
