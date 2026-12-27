@@ -282,6 +282,23 @@ def test_broker_rejects_other_paths(echo):
     assert _Echo.seen == []
 
 
+@pytest.mark.parametrize("provider", ["nvidia_nim", "groq", "openrouter"])
+def test_openai_style_base_url_reaches_the_upstream_with_a_bearer_key(echo, provider):
+    """An OpenAI-style client sends {base_url}/chat/completions; that path must pass the broker."""
+    from dataclasses import replace
+
+    from trace_swebench.broker import UPSTREAMS
+
+    spec = replace(UPSTREAMS[provider], origin=echo)
+    with CredentialBroker(spec, "REAL-KEY-123") as b:
+        req = urllib.request.Request(b.base_url + "/chat/completions", data=b"{}", method="POST",
+                                     headers={"Authorization": "Bearer " + PLACEHOLDER_KEY})
+        urllib.request.urlopen(req).read()
+    seen = _Echo.seen[0]
+    assert seen["path"] == spec.client_path + "/chat/completions"
+    assert seen["headers"]["authorization"] == "Bearer REAL-KEY-123"
+
+
 def test_integration_never_imports_trace():
     """Trace is driven as an external process; the integration depends on no Trace internals."""
     import ast

@@ -34,7 +34,8 @@ from trace_swebench.util import clean_env, rmtree, run
 from trace_swebench.workspace import DEFAULT_REPO_URL, prepare
 
 # The environment variable *Trace* reads each provider's key from (Trace's provider registry).
-TRACE_KEY_ENV = {"gemini": "GEMINI_API_KEY", "groq": "GROQ_API_KEY", "openrouter": "OPENROUTER_API_KEY"}
+TRACE_KEY_ENV = {"gemini": "GEMINI_API_KEY", "groq": "GROQ_API_KEY", "openrouter": "OPENROUTER_API_KEY",
+                 "nvidia_nim": "NVIDIA_API_KEY"}
 PROFILE = "swebench"
 
 
@@ -129,7 +130,7 @@ def run_instance(instance: Instance, cfg: PredictConfig, broker: CredentialBroke
     issue_file.write_text(instance.problem_statement, encoding="utf-8")
     trace_key_env = TRACE_KEY_ENV.get(cfg.provider, cfg.key_env)
     if broker is not None:
-        write_trace_config(ws.trace_home, cfg, broker.url)
+        write_trace_config(ws.trace_home, cfg, broker.base_url)
         key_value = PLACEHOLDER_KEY  # Trace's process never holds the real key
     else:
         write_trace_config(ws.trace_home, cfg, None)

@@ -37,13 +37,16 @@ class UpstreamSpec:
     auth: str                         # "google" (x-goog-api-key) | "bearer" (Authorization: Bearer)
     path_prefixes: tuple[str, ...]    # accepted request paths (as sent by the client)
     base_path: str = ""               # prepended upstream when the client omits the API version
+    client_path: str = ""             # appended to the broker URL in Trace's base_url (OpenAI-style
+                                      # clients send {base_url}/chat/completions)
 
 
 UPSTREAMS = {
     # LiteLLM sends ``{api_base}/models/<model>:generateContent`` when api_base is set.
     "gemini": UpstreamSpec("https://generativelanguage.googleapis.com", "google", ("/models/", "/v1beta/", "/v1/"), "/v1beta"),
-    "groq": UpstreamSpec("https://api.groq.com", "bearer", ("/openai/v1/",)),
-    "openrouter": UpstreamSpec("https://openrouter.ai", "bearer", ("/api/v1/",)),
+    "groq": UpstreamSpec("https://api.groq.com", "bearer", ("/openai/v1/",), client_path="/openai/v1"),
+    "openrouter": UpstreamSpec("https://openrouter.ai", "bearer", ("/api/v1/",), client_path="/api/v1"),
+    "nvidia_nim": UpstreamSpec("https://integrate.api.nvidia.com", "bearer", ("/v1/",), client_path="/v1"),
 }
 
 
@@ -95,6 +98,11 @@ class CredentialBroker:
     def url(self) -> str:
         host, port = self._server.server_address[:2]
         return f"http://{host}:{port}"
+
+    @property
+    def base_url(self) -> str:
+        """What Trace's profile gets as base_url (the broker plus the provider's API path)."""
+        return self.url + self.upstream.client_path
 
     def start(self) -> CredentialBroker:
         self._thread = threading.Thread(target=self._server.serve_forever, name="trace-swebench-broker", daemon=True)

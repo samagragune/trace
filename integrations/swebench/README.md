@@ -38,6 +38,7 @@ trace-swebench check
 
 ```bash
 export GEMINI_API_KEY=...            # a dedicated, spend-limited key is recommended
+# or NVIDIA NIM: export NVIDIA_API_KEY=nvapi-... and add  --provider nvidia_nim --model qwen/qwen4-35b-a3b
 
 # 1. validate the harness itself on gold patches (should resolve every instance)
 trace-swebench gold --run-id gold-check --instance-ids sympy__sympy-20590 django__django-11099
@@ -95,7 +96,7 @@ Trace executes commands from third-party repositories (their tests, the agent's 
 scripts). `predict` therefore refuses to run outside a container unless you pass
 `--allow-host-execution`. Recommended: run `predict` inside WSL2 in a disposable container or VM.
 
-The provider key is held by a local **credential broker** (a small reverse proxy in the integration's
+Providers: `gemini`, `groq`, `openrouter`, `nvidia_nim`. The provider key is held by a local **credential broker** (a small reverse proxy in the integration's
 process). Trace is configured with the broker's `base_url` and a placeholder key, so the real key is
 never in Trace's process, environment, `TRACE_HOME`, logs or the workspace. A process running as the
 same OS user could still inspect the integration process, which is one more reason to run in a
