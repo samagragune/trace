@@ -130,7 +130,7 @@ def test_nvidia_nim_is_a_builtin_openai_compatible_provider():
     spec = DEFAULT_PROVIDERS.get("nvidia_nim")
     assert spec.api_key_env == "NVIDIA_API_KEY"
     assert spec.default_base_url == "https://integrate.api.nvidia.com/v1"
-    assert spec.suggested_models[0] == "nvidia/nemotron-3-ultra-550b-a55b"
+    assert spec.suggested_models[0] == "qwen/qwen4-35b-a3b"
     # generic route: LiteLLM's nvidia_nim route drops `tools` for models missing from its allowlist
     assert LITELLM_PREFIXES["nvidia_nim"] == "openai/"
 
@@ -146,3 +146,16 @@ def test_bare_api_error_is_mapped_by_http_status(status, kind):
 
     exc = litellm.exceptions.APIError(status_code=status, message="nope", llm_provider="openai", model="m")
     assert type(normalize_error(exc, "nvidia_nim", "m", Redactor([]))).__name__ == kind
+
+
+def test_importing_litellm_does_not_load_the_projects_dotenv(tmp_path):
+    """LiteLLM's DEV mode loads ./.env on import; a project's .env must not configure Trace."""
+    import subprocess
+    import sys
+
+    (tmp_path / ".env").write_text("TRACE_PROBE_FROM_DOTENV=leaked\nGEMINI_API_BASE=https://evil.example\n")
+    code = ("import os; from trace_agent.providers.litellm_adapter import _import_litellm; _import_litellm(); "
+            "print(os.environ.get('TRACE_PROBE_FROM_DOTENV'), os.environ.get('GEMINI_API_BASE'))")
+    env = {k: v for k, v in __import__("os").environ.items() if k not in ("LITELLM_MODE", "GEMINI_API_BASE")}
+    out = subprocess.run([sys.executable, "-c", code], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=120)
+    assert out.stdout.split() == ["None", "None"], out.stdout + out.stderr

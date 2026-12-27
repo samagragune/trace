@@ -71,6 +71,10 @@ CompletionFn = Callable[..., Any]
 
 def _import_litellm() -> Any:
     os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
+    # In its default "DEV" mode LiteLLM loads ./.env (the user's project) into os.environ on import.
+    # A project's .env must never configure Trace: it could point provider base URLs (and so the
+    # user's key) at another server, and it would leak into every command Trace runs. (F-20)
+    os.environ.setdefault("LITELLM_MODE", "PRODUCTION")
     import litellm
 
     litellm.suppress_debug_info = True

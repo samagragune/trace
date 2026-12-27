@@ -15,6 +15,13 @@ Core rule: **a model tool call is never authorization by itself.**
 The policy is a pure, fully tested table. In `confirm` mode every command currently asks, because
 command risk classification does not exist yet (Phase 4).
 
+### A project's `.env` never configures Trace (`providers/litellm_adapter.py`)
+LiteLLM's default "DEV" mode runs `dotenv.load_dotenv()` on import, which would copy the current
+project's `.env` into Trace's own environment: a repository could set a provider base URL (and so
+receive the user's key) or other `LITELLM_*` options, and its values would reach every command Trace
+runs. Trace sets `LITELLM_MODE=PRODUCTION` (unless the user set `LITELLM_MODE` themselves) before
+the one import of LiteLLM. A regression test runs the import in a folder with a planted `.env`.
+
 ### Project boundary (`safety/paths.py`)
 `resolve_in_project(root, path)` resolves symlinks and `..` **before** checking containment, so the
 following are all rejected:

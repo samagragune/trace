@@ -5,6 +5,13 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+### Security
+- A project's `.env` no longer configures Trace. LiteLLM, in its default mode, loaded `./.env` into
+  Trace's environment on import: a repository could set e.g. a provider base URL and send the user's
+  key elsewhere, and its values reached every command Trace ran. Trace now sets
+  `LITELLM_MODE=PRODUCTION` before importing LiteLLM (unless the user set it). Found while testing
+  NIM models in a folder whose `.env` held code.
+
 ### Fixed (Linux, checked on Ubuntu 26.04 in WSL)
 - `install.sh` failed on a stock Debian/Ubuntu (no `python3-venv`, which needs sudo). It now creates
   the environment without pip and adds pip from PyPA's official `pip.pyz`. Fresh install: 143 s.
@@ -15,8 +22,8 @@ All notable changes to this project are documented here. Format follows
 ### Added (Build 010, follow-up)
 - NVIDIA NIM provider (`nvidia_nim`, `NVIDIA_API_KEY`, `https://integrate.api.nvidia.com/v1`), routed
   through the generic OpenAI route so `tools` always reach the model. Suggested models from the
-  catalogue and model cards: `nvidia/nemotron-3-ultra-550b-a55b`, `poolside/laguna-xs-2.1`,
-  `moonshotai/kimi-k3.1-pro`. Provider errors without a typed exception are mapped by HTTP status, so
+  live tests with a free key: `qwen/qwen4-35b-a3b` (4/4 bugs, 41 s, 5 calls),
+  `nvidia/nemotron-3.5-lightning-30b-a3b`, `nvidia/nemotron-3.5-super-vl-120b-a12b`. Provider errors without a typed exception are mapped by HTTP status, so
   a rejected NIM key (403) reads as an authentication failure.
 - Reviewing your own changes: "check my changes / find bugs / I made problems, check" with uncommitted
   changes puts the full diff (deleted lines shown), new files and pyflakes findings for changed Python
