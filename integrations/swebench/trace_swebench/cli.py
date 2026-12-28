@@ -23,7 +23,7 @@ from trace_swebench.harness import (
     check_harness, harness_argv, instance_ids_in, max_workers_limit, model_names_in, summarize,
 )
 from trace_swebench.patch import DEFAULT_PATH_EXCLUDES
-from trace_swebench.runner import TRACE_KEY_ENV, PredictConfig, default_model_name, predict
+from trace_swebench.runner import TRACE_KEY_ENV, PredictConfig, default_model_name, predict, take_key
 from trace_swebench.util import in_container
 
 HOST_WARNING = (
@@ -52,6 +52,10 @@ def cmd_check(args: argparse.Namespace) -> int:
 
 
 def cmd_predict(args: argparse.Namespace) -> int:
+    # First thing: move the key out of the environment, before anything (the Trace import check,
+    # dataset loading and its helper processes, git) is started and could inherit it.
+    key_env = args.key_env or TRACE_KEY_ENV.get(args.provider, "")
+    api_key = take_key(key_env)
     if not in_container() and not args.allow_host_execution:
         print(f"Refusing to run: {HOST_WARNING}\nRun inside a container/VM, or pass --allow-host-execution "
               "to accept this.", file=sys.stderr)
@@ -69,7 +73,7 @@ def cmd_predict(args: argparse.Namespace) -> int:
     excludes = () if args.no_default_excludes else DEFAULT_PATH_EXCLUDES
     cfg = PredictConfig(
         provider=args.provider, model=args.model, model_name=args.model_name or default_model_name(args.model),
-        key_env=args.key_env or TRACE_KEY_ENV.get(args.provider, ""), workdir=args.workdir.resolve(),
+        key_env=key_env, api_key=api_key, workdir=args.workdir.resolve(),
         cache=(args.cache or args.workdir / "_repos").resolve(), trace_python=args.trace_python,
         use_broker=not args.no_broker, max_iterations=args.max_iterations, trace_timeout=args.timeout,
         keep_workspaces=args.keep_workspaces, path_excludes=excludes + tuple(args.exclude or ()),

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import threading
 import urllib.error
@@ -178,6 +179,32 @@ def test_predict_writes_official_predictions_and_resumes(dataset, upstream, tmp_
     # resuming skips finished instances
     runner.predict(instances, cfg, out, log=lambda s: None)
     assert len(out.read_text().splitlines()) == 2
+
+
+def test_key_leaves_the_environment_before_any_child_process(dataset, upstream, tmp_path, monkeypatch):
+    """Found live: datasets' multiprocessing resource tracker inherited the key from os.environ and
+    exposed it via /proc/<pid>/environ to every process of the same user for the whole run."""
+    import subprocess
+
+    root, _, _ = upstream
+    script = tmp_path / "fake_trace.py"
+    script.write_text(FAKE_TRACE)
+    monkeypatch.setattr(runner, "trace_argv", lambda cfg, issue, repo: [sys.executable, str(script), "-C", str(repo),
+                                                                          "--description-file", str(issue)])
+    monkeypatch.setenv("GEMINI_API_KEY", "REAL-KEY")
+    key = runner.take_key("GEMINI_API_KEY")
+    assert key == "REAL-KEY" and "GEMINI_API_KEY" not in os.environ
+    child = subprocess.run([sys.executable, "-c", "import os; print(os.environ.get('GEMINI_API_KEY'))"],
+                           capture_output=True, text=True)
+    assert child.stdout.strip() == "None"
+    cfg = runner.PredictConfig(provider="gemini", model="m", model_name="trace__m", key_env="GEMINI_API_KEY",
+                               api_key=key, workdir=tmp_path / "work", cache=tmp_path / "cache", use_broker=True,
+                               repo_url_template=str(root) + "/{repo}", keep_workspaces=True)
+    assert "REAL-KEY" not in repr(cfg)
+    runner.predict(load_instances(str(dataset), instance_ids=["acme__widget-1"]), cfg, tmp_path / "p.jsonl",
+                   log=lambda s: None)
+    assert "GEMINI_API_KEY" not in os.environ
+    assert (tmp_path / "work" / "acme__widget-1" / "trace_home" / "seen_key.txt").read_text() == PLACEHOLDER_KEY
 
 
 def test_with_the_broker_trace_never_receives_the_real_key(dataset, upstream, tmp_path, monkeypatch):

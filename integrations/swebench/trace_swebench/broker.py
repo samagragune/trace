@@ -89,10 +89,10 @@ class CredentialBroker:
         self._thread: threading.Thread | None = None
 
     @classmethod
-    def for_provider(cls, provider: str, key_env: str, **kw) -> CredentialBroker:
+    def for_provider(cls, provider: str, key_env: str, *, key: str | None = None, **kw) -> CredentialBroker:
         if provider not in UPSTREAMS:
             raise ValueError(f"no broker upstream for provider {provider!r}; known: {', '.join(UPSTREAMS)}")
-        return cls(UPSTREAMS[provider], os.environ.get(key_env, ""), **kw)
+        return cls(UPSTREAMS[provider], key if key is not None else os.environ.get(key_env, ""), **kw)
 
     @property
     def url(self) -> str:

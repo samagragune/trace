@@ -55,6 +55,14 @@ class PredictConfig:
     keep_workspaces: bool = False
     path_excludes: tuple[str, ...] = DEFAULT_PATH_EXCLUDES
     repo_url_template: str = DEFAULT_REPO_URL
+    # The real key, held in memory only. take_key() moves it out of os.environ at startup so that no
+    # child process (git, a library's helper process, Trace) can inherit it or expose it via /proc.
+    api_key: str = field(default="", repr=False, compare=False)
+
+
+def take_key(key_env: str) -> str:
+    """Remove the provider key from this process's environment and return it."""
+    return os.environ.pop(key_env, "").strip() if key_env else ""
 
 
 @dataclass
@@ -134,7 +142,7 @@ def run_instance(instance: Instance, cfg: PredictConfig, broker: CredentialBroke
         key_value = PLACEHOLDER_KEY  # Trace's process never holds the real key
     else:
         write_trace_config(ws.trace_home, cfg, None)
-        key_value = os.environ.get(cfg.key_env, "")
+        key_value = cfg.api_key
     env = clean_env({"TRACE_HOME": str(ws.trace_home), trace_key_env: key_value}, home=ws.home)
     proc = run(trace_argv(cfg, issue_file, ws.repo), cwd=ws.repo, env=env, timeout=cfg.trace_timeout,
                stdout_path=ws.logs / "trace.stdout.txt", stderr_path=ws.logs / "trace.stderr.txt")
@@ -186,12 +194,15 @@ def predict(instances: list[Instance], cfg: PredictConfig, predictions: Path, *,
     if skip:
         log(f"resuming: {len(instances) - len(todo)} of {len(instances)} instances already in {predictions.name}")
     broker = None
+    if not cfg.api_key:
+        cfg.api_key = take_key(cfg.key_env)
+    else:
+        os.environ.pop(cfg.key_env, None)
+    if not cfg.api_key:
+        raise SystemExit(f"${cfg.key_env} is not set" + (" (the broker needs the provider key)" if cfg.use_broker else ""))
     if cfg.use_broker:
-        if not os.environ.get(cfg.key_env):
-            raise SystemExit(f"${cfg.key_env} is not set (the broker needs the provider key)")
-        broker = CredentialBroker.for_provider(cfg.provider, cfg.key_env, timeout=cfg.request_timeout + 60).start()
-    elif not os.environ.get(cfg.key_env):
-        raise SystemExit(f"${cfg.key_env} is not set")
+        broker = CredentialBroker.for_provider(cfg.provider, cfg.key_env, key=cfg.api_key,
+                                               timeout=cfg.request_timeout + 60).start()
     results = []
     try:
         for n, instance in enumerate(todo, 1):

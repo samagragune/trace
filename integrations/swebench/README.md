@@ -96,9 +96,16 @@ Trace executes commands from third-party repositories (their tests, the agent's 
 scripts). `predict` therefore refuses to run outside a container unless you pass
 `--allow-host-execution`. Recommended: run `predict` inside WSL2 in a disposable container or VM.
 
+On WSL2, note that by default Linux processes can read and write your Windows drives (`/mnt/c`)
+and start Windows programs. For SWE-bench, turn both off in the distribution's `/etc/wsl.conf`
+(`[automount] enabled=false` and `[interop] enabled=false`), run `predict` as a user without Docker
+access, and run `evaluate` as a different user that has it.
+
 Providers: `gemini`, `groq`, `openrouter`, `nvidia_nim`. The provider key is held by a local **credential broker** (a small reverse proxy in the integration's
 process). Trace is configured with the broker's `base_url` and a placeholder key, so the real key is
-never in Trace's process, environment, `TRACE_HOME`, logs or the workspace. A process running as the
+never in Trace's process, environment, `TRACE_HOME`, logs or the workspace. `predict` removes the key from its
+own environment as its first step and keeps it in memory only, so no child process (git, Trace, a
+library's helper process) inherits it or exposes it through `/proc/<pid>/environ`. A process running as the
 same OS user could still inspect the integration process, which is one more reason to run in a
 container and to use a dedicated, spend-limited key.
 
