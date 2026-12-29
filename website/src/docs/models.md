@@ -41,14 +41,14 @@ Suggested models are hints only; any model name the provider accepts will work. 
 | Gemini | `gemini-3.5-flash-lite`, `gemini-3-flash-preview`, `gemini-3.8-flash` |
 | Groq | `llama-3.3-70b-versatile`, `openai/gpt-oss-120b` |
 | OpenRouter | `qwen/qwen3-coder`, `openai/gpt-oss-120b` |
-| NVIDIA NIM | `qwen/qwen4-35b-a3b`, `nvidia/nemotron-3.5-lightning-30b-a3b`, `nvidia/nemotron-3.5-super-vl-120b-a12b` |
+| NVIDIA NIM | `nvidia/nemotron-3.5-super-vl-120b-a12b`, `nvidia/nemotron-3.5-lightning-30b-a3b`, `qwen/qwen4-35b-a3b` |
 | Ollama | `qwen2.5-coder:7b`, `llama3.1:8b` |
 
 Most of Trace's live testing so far used `gemini-3.5-flash-lite` and `gemini-3-flash-preview`. A task on a small project used roughly 40k to 60k tokens on Flash-Lite. Larger models will reason better and cost more; there are no published comparisons yet.
 
 ### NVIDIA NIM
 
-Get a free key (it starts with `nvapi-`) at build.nvidia.com, then run `trace` and paste it, or set `NVIDIA_API_KEY`. The NIM suggestions were tested live with a free key (December 2026) on a review of four bugs hidden in deleted lines. All three found all four. `qwen/qwen4-35b-a3b` was the quickest (41 s, 5 model calls), ahead of Nemotron 3.5 Lightning (73 s) and Super (84 s). Some catalogue models don't work on a free key: `nvidia/nemotron-3-ultra-550b-a55b` answers "not found for account", and Kimi, GLM, MiniMax and Step didn't answer within 90 seconds. Laguna XS 2.1 found the bugs but kept checking instead of finishing.
+Get a free key (it starts with `nvapi-`) at build.nvidia.com, then run `trace` and paste it, or set `NVIDIA_API_KEY`. The NIM suggestions were tested live with a free key (December 2026) on a review of four bugs hidden in deleted lines. Nemotron 3.5 Super found all four both times we ran it and answered in seconds, so it's the default. Lightning is faster but missed one bug on the second run. Qwen4 found all four the first time but then became very slow (25 to 90 seconds per call) and at times unavailable. Some catalogue models don't work on a free key: `nvidia/nemotron-3-ultra-550b-a55b` answers "not found for account", and Kimi, GLM, MiniMax and Step didn't answer within 90 seconds. Laguna XS 2.1 found the bugs but kept checking instead of finishing.
 
 ## Keys
 

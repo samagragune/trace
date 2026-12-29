@@ -130,7 +130,7 @@ def test_nvidia_nim_is_a_builtin_openai_compatible_provider():
     spec = DEFAULT_PROVIDERS.get("nvidia_nim")
     assert spec.api_key_env == "NVIDIA_API_KEY"
     assert spec.default_base_url == "https://integrate.api.nvidia.com/v1"
-    assert spec.suggested_models[0] == "qwen/qwen4-35b-a3b"
+    assert spec.suggested_models[0] == "nvidia/nemotron-3.5-super-vl-120b-a12b"
     # generic route: LiteLLM's nvidia_nim route drops `tools` for models missing from its allowlist
     assert LITELLM_PREFIXES["nvidia_nim"] == "openai/"
 

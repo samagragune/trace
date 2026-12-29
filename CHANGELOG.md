@@ -20,6 +20,8 @@ All notable changes to this project are documented here. Format follows
   program paths resolve against the project, not Trace's working directory.
 
 ### Added (Build 010, follow-up)
+- NVIDIA NIM default model is now `nvidia/nemotron-3.5-super-vl-120b-a12b` (reliable and fast on free keys);
+  `qwen/qwen4-35b-a3b` became very slow and at times unavailable.
 - NVIDIA NIM provider (`nvidia_nim`, `NVIDIA_API_KEY`, `https://integrate.api.nvidia.com/v1`), routed
   through the generic OpenAI route so `tools` always reach the model. Suggested models from the
   live tests with a free key: `qwen/qwen4-35b-a3b` (4/4 bugs, 41 s, 5 calls),

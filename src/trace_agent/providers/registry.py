@@ -84,13 +84,14 @@ BUILTIN_PROVIDERS: tuple[ProviderSpec, ...] = (
         api_key=ApiKeyRequirement.REQUIRED,
         api_key_env="NVIDIA_API_KEY",
         default_base_url="https://integrate.api.nvidia.com/v1",
-        # Live-tested 2026-12-27 with a free key, Trace's 4-bug change review: all three found 4/4.
-        # qwen4: 41 s / 5 calls; nemotron lightning 73 s; super 84 s. Not usable on a free key:
-        # nemotron-3-ultra (404 "not found for account"); kimi/glm/minimax/step (no answer in 90 s).
+        # Live-tested with free keys (2026-12-27 and 12-29), Trace's 4-bug change review. Super: 4/4 both
+        # times, 1-4 s per call. Lightning: 4/4 then 3/4, fastest. qwen4 found 4/4 once but became very
+        # slow (25-90 s per call) and then unavailable. Not usable on a free key: nemotron-3-ultra
+        # (404 "not found for account"); kimi/glm/minimax/step (no answer).
         suggested_models=(
-            "qwen/qwen4-35b-a3b",
-            "nvidia/nemotron-3.5-lightning-30b-a3b",
             "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "nvidia/nemotron-3.5-lightning-30b-a3b",
+            "qwen/qwen4-35b-a3b",
         ),
         docs_url="https://build.nvidia.com/settings/api-keys",
     ),
